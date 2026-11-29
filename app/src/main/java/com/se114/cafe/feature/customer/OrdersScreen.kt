@@ -1,30 +1,21 @@
 package com.se114.cafe.feature.customer
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.se114.cafe.ui.theme.*
+import androidx.compose.ui.unit.*
 import com.se114.cafe.feature.menu.dong
+import com.se114.cafe.ui.theme.*
 
 @Composable
 fun OrdersScreen(
@@ -32,243 +23,131 @@ fun OrdersScreen(
     pastOrders: List<PastOrder> = emptyList(),
     onBackClick: () -> Unit = {},
     onCancelOrder: () -> Unit = {}
-) {
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            CustomerTopBar("Đơn của tôi", onBackClick)
+) = Scaffold(
+    contentWindowInsets = WindowInsets(0),
+    topBar = { CustomerTopBar("Đơn của tôi", onBackClick) }
+) { padding ->
+    LazyColumn(
+        Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)
+    ) {
+        if (activeOrder == null && pastOrders.isEmpty()) {
+            item { Text("Theo dõi đơn hàng chưa được kết nối.", style = MaterialTheme.typography.bodyLarge) }
         }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)
-        ) {
-            if (activeOrder == null && pastOrders.isEmpty()) {
-                item { Text("Theo dõi đơn hàng chưa được kết nối.", style = MaterialTheme.typography.bodyLarge) }
+        activeOrder?.let { item { ActiveOrderCard(it, onCancelOrder) } }
+        if (pastOrders.isNotEmpty()) {
+            item {
+                Text(
+                    "Đơn trước đó",
+                    Modifier.padding(top = 24.dp, bottom = 12.dp),
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium
+                )
             }
-
-            // 1. Thẻ đơn hàng hiện tại
-            if (activeOrder != null) {
-                item {
-                    ActiveOrderCard(
-                        order = activeOrder,
-                        onCancelOrder = onCancelOrder
-                    )
-                }
-            }
-
-            // 2. Tiêu đề mục Đơn trước đó
-            if (pastOrders.isNotEmpty()) {
-                item {
-                    Spacer(modifier = Modifier.height(24.dp))
-                    Text(
-                        text = "Đơn trước đó",
-                        style = TextStyle(
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
-
-                // Danh sách đơn cũ
-                items(pastOrders, key = { it.orderCode }) { pastOrder ->
-                    PastOrderCard(pastOrder = pastOrder)
-                    Spacer(modifier = Modifier.height(10.dp))
-                }
+            items(pastOrders, key = PastOrder::orderCode) {
+                PastOrderCard(it)
+                Spacer(Modifier.height(10.dp))
             }
         }
     }
 }
 
 @Composable
-internal fun CustomerTopBar(
-    title: String,
-    onBackClick: () -> Unit
+internal fun CustomerTopBar(title: String, onBackClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+    Arrangement.spacedBy(8.dp),
+    Alignment.CenterVertically
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = onBackClick) {
-            Icon(Icons.Default.ChevronLeft, contentDescription = "Quay lại")
+    IconButton(onBackClick) { Icon(Icons.Default.ChevronLeft, "Quay lại") }
+    Text(title, style = MaterialTheme.typography.titleLarge)
+}
+
+@Composable
+fun ActiveOrderCard(order: ActiveOrder, onCancelOrder: () -> Unit) = OutlinedCard(
+    Modifier.fillMaxWidth(),
+    RoundedCornerShape(18.dp)
+) {
+    val cs = MaterialTheme.colorScheme
+    val ty = MaterialTheme.typography
+    Column(Modifier.padding(18.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Mã đơn", color = cs.onSurfaceVariant, style = ty.bodySmall)
+                Text(order.orderCode, style = ty.titleLarge)
+                Text("${order.table} · ${order.orderTime}", color = cs.onSurfaceVariant, fontSize = 13.sp, style = ty.bodySmall)
+            }
+            Surface(shape = MaterialTheme.shapes.small, color = Color(0xFFF5E3C8)) {
+                Text(order.paymentStatus, Modifier.padding(horizontal = 10.dp, vertical = 4.dp), Color(0xFF7A4A0C), style = ty.labelMedium)
+            }
         }
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = title,
-            style = TextStyle(
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        )
+        Spacer(Modifier.height(20.dp))
+        OrderTimeline(order.steps)
+        HorizontalDivider(Modifier.padding(top = 18.dp, bottom = 14.dp), color = cs.outlineVariant)
+        order.items.forEach { SummaryRow("${it.quantity} × ${it.name} (${it.size})", dong(it.price.toBigDecimal())) }
+        Spacer(Modifier.height(8.dp))
+        SummaryRow("Tổng", dong(order.totalPrice.toBigDecimal()), bold = true)
+        Spacer(Modifier.height(18.dp))
+        if (order.canCancel) OutlinedButton(
+            onCancelOrder,
+            Modifier.fillMaxWidth().height(48.dp),
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(1.dp, cs.errorContainer),
+            colors = ButtonDefaults.outlinedButtonColors(Color.White, cs.error)
+        ) { Text("Huỷ đơn (chỉ khi chưa pha chế)", style = ty.labelLarge) }
     }
 }
 
 @Composable
-fun ActiveOrderCard(
-    order: ActiveOrder,
-    onCancelOrder: () -> Unit
+private fun SummaryRow(left: String, right: String, bold: Boolean = false) = Row(
+    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+    Arrangement.SpaceBetween,
+    Alignment.CenterVertically
 ) {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp)
-        ) {
-            // Header thông tin đơn
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column {
-                    Text(
-                        text = "Mã đơn",
-                        style = TextStyle(
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Normal
-                        )
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = order.orderCode,
-                        style = TextStyle(
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "${order.table} · ${order.orderTime}",
-                        style = TextStyle(
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Normal
-                        )
-                    )
-                }
+    val ty = MaterialTheme.typography
+    Text(left, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, style = if (bold) ty.titleMedium else ty.bodyMedium)
+    Text(
+        right,
+        fontSize = if (bold) 18.sp else 14.sp,
+        fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium,
+        style = if (bold) ty.titleLarge else ty.bodyMedium
+    )
+}
 
-                // Badge trạng thái thanh toán
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFFF5E3C8)
+@Composable
+fun OrderTimeline(steps: List<OrderTimelineStep>) = Column(Modifier.fillMaxWidth()) {
+    val cs = MaterialTheme.colorScheme
+    val ty = MaterialTheme.typography
+    steps.forEachIndexed { i, step ->
+        val last = i == steps.lastIndex
+        val done = step.status == OrderStepStatus.COMPLETED
+        val current = step.status == OrderStepStatus.CURRENT
+        Row(Modifier.fillMaxWidth()) {
+            Column(Modifier.width(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier.size(24.dp)
+                        .background(if (done) cs.primary else if (current) cs.surfaceVariant else Color.White, CircleShape)
+                        .then(if (done) Modifier else Modifier.border(if (current) 2.dp else 1.5.dp, if (current) cs.primary else cs.outline, CircleShape)),
+                    Alignment.Center
                 ) {
-                    Text(
-                        text = order.paymentStatus,
-                        style = TextStyle(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF7A4A0C)
-                        ),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
+                    if (done) Icon(Icons.Default.Check, null, Modifier.size(14.dp), Color.White)
+                    if (current) Box(Modifier.size(8.dp).background(cs.primary, CircleShape))
                 }
+                if (!last) Box(Modifier.width(2.dp).height(26.dp).background(if (done) cs.primary else cs.outline))
             }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Dòng thời gian tiến trình (Stepper / Timeline)
-            OrderTimeline(steps = order.steps)
-
-            Spacer(modifier = Modifier.height(18.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Danh sách các món trong đơn
-            order.items.forEach { item ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${item.quantity} × ${item.name} (${item.size})",
-                        style = TextStyle(
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Normal
-                        )
-                    )
-                    Text(
-                        text = dong(item.price.toBigDecimal()),
-                        style = TextStyle(
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Medium
-                        )
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Dòng tổng cộng
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Spacer(Modifier.width(12.dp))
+            Column(
+                Modifier.fillMaxWidth().padding(top = 1.dp, bottom = if (last) 0.dp else 10.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = "Tổng",
-                    style = TextStyle(
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    step.title,
+                    color = if (current) cs.primary else if (done) cs.onSurface else cs.onSurfaceVariant,
+                    fontSize = 15.sp,
+                    fontWeight = if (done || current) FontWeight.Bold else FontWeight.Medium,
+                    style = ty.titleMedium
                 )
-                Text(
-                    text = dong(order.totalPrice.toBigDecimal()),
-                    style = TextStyle(
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                )
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // Nút huỷ đơn (chỉ khi chưa pha chế)
-            if (order.canCancel) {
-                OutlinedButton(
-                    onClick = onCancelOrder,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.errorContainer),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = Color.White,
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
-                ) {
-                    Text(
-                        text = "Huỷ đơn (chỉ khi chưa pha chế)",
-                        style = TextStyle(
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    )
+                listOfNotNull(step.subtitle, step.time).forEach {
+                    Text(it, color = cs.onSurfaceVariant, fontSize = 13.sp, style = ty.bodySmall)
                 }
             }
         }
@@ -276,268 +155,39 @@ fun ActiveOrderCard(
 }
 
 @Composable
-fun OrderTimeline(steps: List<OrderTimelineStep>) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        steps.forEachIndexed { index, step ->
-            val isLast = index == steps.size - 1
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top
-            ) {
-                // Cột Node tròn và đường kẻ nối
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.width(28.dp)
-                ) {
-                    when (step.status) {
-                        OrderStepStatus.COMPLETED -> {
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        }
-                        OrderStepStatus.CURRENT -> {
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary)
-                                )
-                            }
-                        }
-                        OrderStepStatus.UPCOMING -> {
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White)
-                                    .border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                            )
-                        }
-                    }
-
-                    // Đường kẻ dọc nối xuống bước tiếp theo
-                    if (!isLast) {
-                        val lineColor = if (step.status == OrderStepStatus.COMPLETED) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outline
-                        }
-                        Box(
-                            modifier = Modifier
-                                .width(2.dp)
-                                .height(26.dp)
-                                .background(lineColor)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                // Cột nội dung văn bản của bước
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 1.dp)
-                ) {
-                    Text(
-                        text = step.title,
-                        style = TextStyle(
-                            fontSize = 15.sp,
-                            fontWeight = if (step.status == OrderStepStatus.CURRENT || step.status == OrderStepStatus.COMPLETED) {
-                                FontWeight.Bold
-                            } else {
-                                FontWeight.Medium
-                            },
-                            color = when (step.status) {
-                                OrderStepStatus.CURRENT -> MaterialTheme.colorScheme.primary
-                                OrderStepStatus.COMPLETED -> MaterialTheme.colorScheme.onSurface
-                                OrderStepStatus.UPCOMING -> MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        )
-                    )
-
-                    // Subtitle / Nhân viên nhận đơn
-                    step.subtitle?.let { sub ->
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = sub,
-                            style = TextStyle(
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Normal
-                            )
-                        )
-                    }
-
-                    // Thời gian
-                    step.time?.let { timeStr ->
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = timeStr,
-                            style = TextStyle(
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Normal
-                            )
-                        )
-                    }
-
-                    if (!isLast) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                    }
-                }
-            }
+fun PastOrderCard(pastOrder: PastOrder) = OutlinedCard(Modifier.fillMaxWidth(), MaterialTheme.shapes.large) {
+    val cs = MaterialTheme.colorScheme
+    val ty = MaterialTheme.typography
+    Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("${pastOrder.orderCode} · ${pastOrder.itemCount} món", fontSize = 15.sp, fontWeight = FontWeight.Bold, style = ty.titleMedium)
+            Text(pastOrder.dateFormatted, color = cs.onSurfaceVariant, fontSize = 13.sp, style = ty.bodySmall)
         }
-    }
-}
-
-@Composable
-fun PastOrderCard(pastOrder: PastOrder) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "${pastOrder.orderCode} · ${pastOrder.itemCount} món",
-                    style = TextStyle(
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = pastOrder.dateFormatted,
-                    style = TextStyle(
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Normal
-                    )
-                )
-            }
-
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = dong(pastOrder.totalPrice.toBigDecimal()),
-                    style = TextStyle(
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.End
-                    )
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = pastOrder.paymentStatus,
-                    style = TextStyle(
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.End
-                    )
-                )
-            }
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(dong(pastOrder.totalPrice.toBigDecimal()), fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, style = ty.titleMedium)
+            Text(pastOrder.paymentStatus, color = cs.primary, fontSize = 13.sp, textAlign = TextAlign.End, style = ty.labelMedium)
         }
     }
 }
 
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
-private fun OrdersScreenPreview() {
-    val defaultActiveOrder = ActiveOrder(
-        orderCode = "#A-0142",
-        table = "Bàn T05",
-        orderTime = "14:32",
-        paymentStatus = "Chưa thanh toán",
-        steps = listOf(
-            OrderTimelineStep(
-                title = "Đã gửi đơn",
-                subtitle = null,
-                time = "14:32",
-                status = OrderStepStatus.COMPLETED
+private fun OrdersScreenPreview() = CafeTheme(CafeRole.Customer) {
+    OrdersScreen(
+        ActiveOrder(
+            "#A-0142", "Bàn T05", "14:32", "Chưa thanh toán",
+            listOf(
+                OrderTimelineStep("Đã gửi đơn", time = "14:32", status = OrderStepStatus.COMPLETED),
+                OrderTimelineStep("Đang pha chế", "Nhân viên Giang đã nhận đơn", status = OrderStepStatus.CURRENT),
+                OrderTimelineStep("Sẵn sàng", status = OrderStepStatus.UPCOMING),
+                OrderTimelineStep("Đã phục vụ", status = OrderStepStatus.UPCOMING)
             ),
-            OrderTimelineStep(
-                title = "Đang pha chế",
-                subtitle = "Nhân viên Giang đã nhận đơn",
-                time = null,
-                status = OrderStepStatus.CURRENT
-            ),
-            OrderTimelineStep(
-                title = "Sẵn sàng",
-                subtitle = null,
-                time = null,
-                status = OrderStepStatus.UPCOMING
-            ),
-            OrderTimelineStep(
-                title = "Đã phục vụ",
-                subtitle = null,
-                time = null,
-                status = OrderStepStatus.UPCOMING
-            )
+            listOf(OrderItemSummary("Cà phê sữa đá", 1, "M", 35000), OrderItemSummary("Bạc xỉu", 2, "L", 104000)),
+            139000, true
         ),
-        items = listOf(
-            OrderItemSummary(
-                name = "Cà phê sữa đá",
-                quantity = 1,
-                size = "M",
-                price = 35000
-            ),
-            OrderItemSummary(
-                name = "Bạc xỉu",
-                quantity = 2,
-                size = "L",
-                price = 104000
-            )
-        ),
-        totalPrice = 139000,
-        canCancel = true
-    )
-
-    val pastOrders = listOf(
-        PastOrder(
-            orderCode = "#A-0127",
-            itemCount = 2,
-            dateFormatted = "Hôm qua · 08:15",
-            totalPrice = 64000,
-            paymentStatus = "Đã thanh toán"
-        ),
-        PastOrder(
-            orderCode = "#A-0098",
-            itemCount = 1,
-            dateFormatted = "20/10 · 16:40",
-            totalPrice = 29000,
-            paymentStatus = "Đã thanh toán"
+        listOf(
+            PastOrder("#A-0127", 2, "Hôm qua · 08:15", 64000),
+            PastOrder("#A-0098", 1, "20/10 · 16:40", 29000)
         )
     )
-    CafeTheme(CafeRole.Customer) { OrdersScreen(defaultActiveOrder, pastOrders) }
 }
