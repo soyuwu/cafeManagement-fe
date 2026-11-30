@@ -114,6 +114,18 @@ Thay `<PORT>` bằng cổng backend thực tế và `<LAN_IP_MAY_TINH>` bằng I
 - Android có thể chặn HTTP không mã hóa tùy cấu hình ứng dụng. Chỉ bật cleartext traffic cho môi trường phát triển khi thật sự cần thiết; không dùng cấu hình này một cách tùy tiện trong production.
 - Không commit mật khẩu, token, API key hoặc thông tin bí mật vào GitHub.
 
+### Chạy thử luồng đơn hàng
+
+Backend hiện nhận `X-User-Id` của một tài khoản đang hoạt động. Truyền ID thật của tài khoản theo vai trò khi build. Ví dụ dưới đây dùng ID minh họa:
+
+```powershell
+.\gradlew.bat installDebug -PcafeStaffId=17
+.\gradlew.bat installDebug -PcafeCustomerId=23
+.\gradlew.bat installDebug -PcafeAdminId=5
+```
+
+Chọn một lệnh theo vai trò. Bản Admin mở Tổng quan và dùng ID của tài khoản `ADMIN` đang hoạt động cho báo cáo và quản lý kích cỡ. Bản Staff mở màn hàng đợi, bản Customer mở thực đơn. Có thể đặt thuộc tính tương ứng trong Gradle user properties để chạy từ Android Studio. Giỏ nháp tồn tại trong RAM đến khi gửi đơn thành công hoặc tiến trình ứng dụng kết thúc.
+
 ## 8. Những file không cần clone thủ công
 
 Các thư mục/file sau được Git bỏ qua hoặc thường được tạo lại trên từng máy:

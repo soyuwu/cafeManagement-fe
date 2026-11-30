@@ -44,9 +44,13 @@ internal fun Tag(label: String, ink: Color, fill: Color) {
 }
 
 @Composable
-internal fun PaymentTag(paid: Boolean) {
-    if (paid) Tag("Đã thanh toán", Color(0xFF2F5D3A), Color(0xFFDDEBDD))
-    else Tag("Chưa thanh toán", Color(0xFF7A4A0C), Color(0xFFF5E3C8))
+internal fun PaymentTag(status: String) {
+    when (status) {
+        "PAID" -> Tag("Đã thanh toán", Color(0xFF2F5D3A), Color(0xFFDDEBDD))
+        "REFUNDED" -> Tag("Đã hoàn tiền", Color(0xFF8F2C22), Color(0xFFF3DAD5))
+        "UNPAID" -> Tag("Chưa thanh toán", Color(0xFF7A4A0C), Color(0xFFF5E3C8))
+        else -> Tag(status, MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.surfaceVariant)
+    }
 }
 
 @Composable

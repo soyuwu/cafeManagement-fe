@@ -1,91 +1,144 @@
 package com.se114.cafe.feature.admin
 
 import androidx.lifecycle.ViewModel
-import java.text.NumberFormat
-import java.util.Locale
+import androidx.lifecycle.viewModelScope
+import com.se114.cafe.BuildConfig
+import com.se114.cafe.network.RetrofitClient
+import com.se114.cafe.network.api.*
+import com.se114.cafe.network.dto.*
+import com.se114.cafe.repository.CategoryRepository
+import com.se114.cafe.repository.ProductRepository
+import java.io.IOException
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 internal enum class Availability(val label: String) {
     Available("Còn bán"), SoldOut("Tạm hết"), Hidden("Đã ẩn")
 }
 
-internal data class Product(
-    val id: Int, val name: String, val category: String, val price: Int,
-    val sizes: String, val status: Availability = Availability.Available
-)
+internal val ProductResponse.status: Availability get() = when {
+    !isActive -> Availability.Hidden
+    isAvailable -> Availability.Available
+    else -> Availability.SoldOut
+}
 
-internal data class Employee(val id: Int, val name: String, val role: String)
+internal data class Catalog(val products: List<ProductResponse>, val categories: List<CategoryResponse>)
+internal data class DayRevenue(val date: LocalDate, val amount: BigDecimal) {
+    val label: String get() = date.format(DateTimeFormatter.ofPattern("dd/MM"))
+}
+internal data class AdminReport(val days: List<DayRevenue>, val ranking: List<RankedProduct>)
+internal data class AdminWriteState(val busy: Boolean = false, val error: String? = null, val revision: Int = 0)
 
-internal data class AdminState(
-    val products: List<Product> = listOf(
-        Product(1, "Cà phê đen", "Cà phê", 25000, "M, L"),
-        Product(2, "Cà phê sữa", "Cà phê", 30000, "M, L"),
-        Product(3, "Bạc xỉu", "Cà phê", 35000, "M, L"),
-        Product(4, "Latte", "Cà phê", 45000, "M, L", Availability.SoldOut),
-        Product(5, "Trà đào cam sả", "Trà trái cây", 45000, "S, M, L"),
-        Product(6, "Trà vải", "Trà trái cây", 40000, "M, L"),
-        Product(7, "Matcha latte", "Matcha", 55000, "M, L"),
-        Product(8, "Cacao nóng", "Cacao", 40000, "M", Availability.Hidden)
-    ),
-    val employees: List<Employee> = listOf(
-        Employee(1, "Nguyễn Minh Anh", "Thu ngân"),
-        Employee(2, "Trần Hoàng Nam", "Pha chế"),
-        Employee(3, "Lê Ngọc Hà", "Phục vụ"),
-        Employee(4, "Phạm Quốc Bảo", "Pha chế"),
-        Employee(5, "Võ Thanh Trúc", "Thu ngân"),
-        Employee(6, "Đỗ Gia Huy", "Phục vụ")
-    )
-)
+internal fun adminError(e: Exception): String = when (e) {
+    is IOException -> "Không kết nối được với máy chủ."
+    is HttpException -> when (e.code()) {
+        400 -> "Dữ liệu không hợp lệ. Vui lòng kiểm tra các trường đã nhập."
+        403 -> "Tài khoản không có quyền quản trị."
+        404 -> "Dữ liệu yêu cầu không còn tồn tại."
+        409 -> "Dữ liệu bị trùng hoặc đã thay đổi. Vui lòng kiểm tra lại."
+        else -> "Lỗi máy chủ (HTTP ${e.code()})."
+    }
+    is IllegalStateException -> e.message ?: "Không thể xử lý dữ liệu."
+    else -> "Không đọc được phản hồi từ máy chủ."
+}
 
-internal class AdminViewModel : ViewModel() {
-    private val mutableState = MutableStateFlow(AdminState())
-    val state = mutableState.asStateFlow()
+internal class AdminViewModel(
+    private val api: AdminApi,
+    private val adminId: Long,
+    private val products: ProductRepository,
+    private val categories: CategoryRepository
+) : ViewModel() {
+    constructor() : this(RetrofitClient.retrofit.create(AdminApi::class.java),
+        BuildConfig.ADMIN_ID.takeIf { it > 0 } ?: BuildConfig.STAFF_ID, ProductRepository(), CategoryRepository())
 
-    fun save(product: Product) {
-        mutableState.update { state ->
-            val products = state.products
-            state.copy(products = if (product.id == 0) {
-                products + product.copy(id = (products.maxOfOrNull { it.id } ?: 0) + 1)
-            } else {
-                products.map { if (it.id == product.id) product else it }
-            })
+    private val mutableWrite = MutableStateFlow(AdminWriteState())
+    val write = mutableWrite.asStateFlow()
+
+    private fun admin() = adminId.also {
+        check(it > 0) { "Cần cấu hình cafeAdminId của tài khoản quản trị." }
+    }
+
+    suspend fun catalog(): Catalog = coroutineScope {
+        val groups = async { categories.getCategories() }
+        Catalog(products.getProducts(), groups.await())
+    }
+
+    suspend fun employees() = api.users().filter { it.role == "STAFF" }
+
+    suspend fun report(days: Int, rankingDays: Int = days, end: LocalDate = LocalDate.now()): AdminReport = coroutineScope {
+        val actor = admin()
+        val ranked = async {
+            api.ranking(actor, end.minusDays(rankingDays - 1L).toString(), end.toString())
+                .sortedByDescending { it.quantity }
+        }
+        // The backend returns one total per inclusive range. Request each day for the chart.
+        val daily = (days - 1 downTo 0).map { offset ->
+            val date = end.minusDays(offset.toLong())
+            DayRevenue(date, api.revenue(actor, date.toString(), date.toString()).revenue)
+        }
+        AdminReport(daily, ranked.await())
+    }
+
+    fun dismissError() { mutableWrite.value = mutableWrite.value.copy(error = null) }
+
+    private fun submit(action: suspend () -> Unit) {
+        if (write.value.busy) return
+        mutableWrite.value = write.value.copy(busy = true, error = null)
+        viewModelScope.launch {
+            try {
+                action()
+                mutableWrite.value = write.value.copy(revision = write.value.revision + 1)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                val error = if (e is IOException) "Chưa xác định được kết quả lưu. Tải lại danh sách trước khi thử lại."
+                            else adminError(e)
+                mutableWrite.value = write.value.copy(error = error, revision = write.value.revision + 1)
+            } finally {
+                mutableWrite.value = write.value.copy(busy = false)
+            }
         }
     }
 
-    fun save(employee: Employee) {
-        mutableState.update { state ->
-            val employees = state.employees
-            state.copy(employees = if (employee.id == 0) {
-                employees + employee.copy(id = (employees.maxOfOrNull { it.id } ?: 0) + 1)
-            } else {
-                employees.map { if (it.id == employee.id) employee else it }
-            })
-        }
+    fun createCategory(name: String, saved: (Long) -> Unit) = submit {
+        val category = categories.createCategory(CategoryRequest(name.trim()))
+        saved(checkNotNull(category.id) { "Phản hồi thiếu mã danh mục. Vui lòng tải lại." })
     }
 
-    fun deleteEmployee(id: Int) {
-        mutableState.update { it.copy(employees = it.employees.filterNot { employee -> employee.id == id }) }
+    fun saveProduct(product: ProductResponse?, name: String, categoryId: Long, status: Availability,
+                    saved: (Long) -> Unit) = submit {
+        val body = ProductRequest(categoryId, name.trim(), product?.description, product?.imageUrl,
+            isAvailable = when (status) {
+                Availability.Hidden -> product?.isAvailable ?: true
+                Availability.Available -> true
+                Availability.SoldOut -> false
+            }, isActive = status != Availability.Hidden)
+        val response = if (product == null) products.createProduct(body)
+                       else products.updateProduct(requireNotNull(product.id), body)
+        saved(checkNotNull(response.id) { "Phản hồi thiếu mã sản phẩm. Vui lòng tải lại." })
+    }
+
+    fun saveVariant(productId: Long, variantId: Long?, request: VariantRequest, saved: () -> Unit) = submit {
+        if (variantId == null) api.addVariant(admin(), productId, request)
+        else api.editVariant(admin(), productId, variantId, request)
+        saved()
+    }
+
+    fun removeVariant(productId: Long, variantId: Long, saved: () -> Unit) = submit {
+        api.deactivateVariant(admin(), productId, variantId)
+        saved()
+    }
+
+    fun createStaff(body: CreateStaff, saved: () -> Unit) = submit {
+        api.createStaff(body)
+        saved()
     }
 }
-
-internal data class DayRevenue(val day: Int, val thousands: Int) {
-    val label get() = "${day.toString().padStart(2, '0')}/11"
-}
-
-internal data class Ranking(val name: String, val quantity: Int, val price: Int)
-
-internal val revenue = listOf(1040, 1260, 910, 1380, 1520, 1840, 1690, 1250, 980, 1470, 1320, 1860, 2150, 1740)
-    .mapIndexed { index, value -> DayRevenue(index + 1, value) }
-
-internal fun ranking(twoWeeks: Boolean) = listOf(
-    Ranking("Cà phê sữa", if (twoWeeks) 122 else 65, 30000),
-    Ranking("Cà phê đen", if (twoWeeks) 107 else 54, 25000),
-    Ranking("Trà đào cam sả", if (twoWeeks) 82 else 42, 45000),
-    Ranking("Bạc xỉu", if (twoWeeks) 73 else 36, 35000),
-    Ranking("Latte", if (twoWeeks) 57 else 28, 45000)
-)
-
-internal fun number(value: Int): String = NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(value)
-internal fun money(value: Int): String = "${number(value)}đ"

@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.dp
 import com.se114.cafe.feature.menu.MenuSync
 import com.se114.cafe.feature.menu.MenuSyncStatus
 import com.se114.cafe.feature.menu.dong
+import com.se114.cafe.feature.order.TablePicker
+import com.se114.cafe.network.dto.OrderTable
 
 @Composable
 internal fun CartScreen(
@@ -19,6 +21,9 @@ internal fun CartScreen(
     sync: MenuSync,
     onQuantityChange: (String, Long, Int) -> Unit,
     onNoteChange: (String) -> Unit,
+    tables: List<OrderTable>,
+    selectTable: (Long?) -> Unit,
+    submit: () -> Unit,
     onBack: () -> Unit
 ) {
     Scaffold(contentWindowInsets = WindowInsets(0), topBar = { CustomerTopBar("Giỏ hàng", onBack) },
@@ -29,8 +34,10 @@ internal fun CartScreen(
                         Text("Tạm tính (${state.quantity} món)")
                         Text(dong(state.total), style = MaterialTheme.typography.titleMedium)
                     }
-                    Text("Chức năng gửi đơn chưa được kết nối.", style = MaterialTheme.typography.bodyMedium)
-                    Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text("Đặt món") }
+                    TablePicker(tables, state.tableId, false, selectTable)
+                    Button(onClick = submit, enabled = !sync.loading && sync.error == null &&
+                        state.rows.isNotEmpty() && state.rows.none { it.issue != null } &&
+                        tables.any { it.id == state.tableId }, modifier = Modifier.fillMaxWidth()) { Text("Đặt món") }
                 }
             }
         }) { padding ->

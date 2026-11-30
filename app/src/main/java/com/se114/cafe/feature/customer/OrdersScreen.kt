@@ -28,10 +28,11 @@ import com.se114.cafe.feature.menu.dong
 
 @Composable
 fun OrdersScreen(
-    activeOrder: ActiveOrder? = null,
+    activeOrders: List<ActiveOrder> = emptyList(),
     pastOrders: List<PastOrder> = emptyList(),
     onBackClick: () -> Unit = {},
-    onCancelOrder: () -> Unit = {}
+    onCancelOrder: () -> Unit = {},
+    loaded: Boolean = true
 ) {
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -47,18 +48,13 @@ fun OrdersScreen(
                 .padding(horizontal = 16.dp),
             contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)
         ) {
-            if (activeOrder == null && pastOrders.isEmpty()) {
-                item { Text("Theo dõi đơn hàng chưa được kết nối.", style = MaterialTheme.typography.bodyLarge) }
+            if (loaded && activeOrders.isEmpty() && pastOrders.isEmpty()) {
+                item { Text("Chưa có đơn hàng.", style = MaterialTheme.typography.bodyLarge) }
             }
 
             // 1. Thẻ đơn hàng hiện tại
-            if (activeOrder != null) {
-                item {
-                    ActiveOrderCard(
-                        order = activeOrder,
-                        onCancelOrder = onCancelOrder
-                    )
-                }
+            items(activeOrders, key = { it.orderCode }) { order ->
+                ActiveOrderCard(order, onCancelOrder)
             }
 
             // 2. Tiêu đề mục Đơn trước đó
@@ -207,7 +203,7 @@ fun ActiveOrderCard(
                         )
                     )
                     Text(
-                        text = dong(item.price.toBigDecimal()),
+                        text = dong(item.price),
                         style = TextStyle(
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -236,7 +232,7 @@ fun ActiveOrderCard(
                     )
                 )
                 Text(
-                    text = dong(order.totalPrice.toBigDecimal()),
+                    text = dong(order.totalPrice),
                     style = TextStyle(
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
@@ -448,7 +444,7 @@ fun PastOrderCard(pastOrder: PastOrder) {
 
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = dong(pastOrder.totalPrice.toBigDecimal()),
+                    text = dong(pastOrder.totalPrice),
                     style = TextStyle(
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
@@ -510,16 +506,16 @@ private fun OrdersScreenPreview() {
                 name = "Cà phê sữa đá",
                 quantity = 1,
                 size = "M",
-                price = 35000
+                price = 35000.toBigDecimal()
             ),
             OrderItemSummary(
                 name = "Bạc xỉu",
                 quantity = 2,
                 size = "L",
-                price = 104000
+                price = 104000.toBigDecimal()
             )
         ),
-        totalPrice = 139000,
+        totalPrice = 139000.toBigDecimal(),
         canCancel = true
     )
 
@@ -528,16 +524,16 @@ private fun OrdersScreenPreview() {
             orderCode = "#A-0127",
             itemCount = 2,
             dateFormatted = "Hôm qua · 08:15",
-            totalPrice = 64000,
+            totalPrice = 64000.toBigDecimal(),
             paymentStatus = "Đã thanh toán"
         ),
         PastOrder(
             orderCode = "#A-0098",
             itemCount = 1,
             dateFormatted = "20/10 · 16:40",
-            totalPrice = 29000,
+            totalPrice = 29000.toBigDecimal(),
             paymentStatus = "Đã thanh toán"
         )
     )
-    CafeTheme(CafeRole.Customer) { OrdersScreen(defaultActiveOrder, pastOrders) }
+    CafeTheme(CafeRole.Customer) { OrdersScreen(listOf(defaultActiveOrder), pastOrders) }
 }

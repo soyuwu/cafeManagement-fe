@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
+import com.se114.cafe.feature.order.OrderViewModel
 import com.se114.cafe.feature.customer.CustomerState
 import com.se114.cafe.feature.customer.CustomerViewModel
 import com.se114.cafe.feature.menu.*
@@ -28,7 +29,8 @@ class CustomerMenuTest {
         val menu = MenuData(listOf(MenuProduct("7", "Latte", "1", listOf(size), minPrice = size.price),
             MenuProduct("8", "Mocha", "1", listOf(size))), listOf(MenuCategory("1", "Cà phê")))
         val model = CustomerViewModel(CustomerState(menu), null)
-        compose.setContent { AppNavGraphCustomer(model) }
+        val orders = OrderViewModel(OrderTestApi(), 0, 2)
+        compose.setContent { AppNavGraphCustomer(model, orders) }
         compose.onNodeWithText("Tìm món").performTextInput("Lat")
         compose.onNodeWithText("Mocha").assertDoesNotExist()
         compose.onNodeWithText("Latte").performClick()
@@ -40,9 +42,16 @@ class CustomerMenuTest {
         compose.onNodeWithContentDescription("Quay lại").performClick()
         compose.onNodeWithText("Xem giỏ hàng · 2 món").assertIsDisplayed()
         compose.onNodeWithContentDescription("Đơn của tôi").performClick()
-        compose.onNodeWithText("Theo dõi đơn hàng chưa được kết nối.").assertIsDisplayed()
+        compose.onNodeWithText("Chưa có đơn hàng.").assertIsDisplayed()
         compose.onNodeWithContentDescription("Quay lại").performClick()
         compose.onNodeWithText("Xem giỏ hàng · 2 món").assertIsDisplayed()
+        compose.onNodeWithText("Xem giỏ hàng · 2 món").performClick()
+        compose.onNodeWithText("Chọn bàn").performClick()
+        compose.onNodeWithText("Bàn A").performClick()
+        compose.onNodeWithText("Đặt món").performClick()
+        compose.onNodeWithText("CF-123").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Quay lại").performClick()
+        compose.onNodeWithText("Xem giỏ hàng", substring = true).assertDoesNotExist()
     }
 
     @Test fun menuSync_canRetryAfterNetworkError() {

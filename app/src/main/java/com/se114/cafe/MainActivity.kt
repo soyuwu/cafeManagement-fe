@@ -13,7 +13,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             Box(Modifier.safeDrawingPadding()) {
-                AppNavGraph()
+                AppNavGraph(startDestination = "admin")
+//                when {
+//                    BuildConfig.ADMIN_ID > 0 -> AppNavGraph(startDestination = "admin")
+//                    BuildConfig.STAFF_ID > 0 -> AppNavGraph()
+//                    else -> AppNavGraphCustomer()
+//                }
             }
         }
     }

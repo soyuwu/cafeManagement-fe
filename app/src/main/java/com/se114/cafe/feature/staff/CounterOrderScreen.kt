@@ -10,28 +10,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.se114.cafe.feature.menu.*
-import java.math.BigDecimal
+import com.se114.cafe.feature.order.TablePicker
+import com.se114.cafe.network.dto.OrderTable
 
 @Composable
 internal fun CounterOrderScreen(products: List<MenuProduct>, categories: List<MenuCategory>,
     refreshProducts: suspend () -> Unit, refreshAvailability: suspend () -> Unit, back: () -> Unit,
-    create: (List<OrderLine>, String, String, String, BigDecimal) -> Unit) {
-    val sync = rememberMenuSync(refreshProducts, refreshAvailability)
+    order: CounterDraft, tables: List<OrderTable>, update: (CounterDraft) -> Unit, revision: Int = 0, create: () -> Unit) {
+    val sync = rememberMenuSync(refreshProducts, refreshAvailability, revision)
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
     val category = selectedCategory?.takeIf { id -> categories.any { it.id == id } } ?: categories.firstOrNull()?.id
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
-    var draft by rememberSaveable { mutableStateOf(arrayListOf<DraftItem>()) }
+    val draft = order.items
     var replacing by rememberSaveable { mutableStateOf<Long?>(null) }
-    var table by rememberSaveable { mutableStateOf("") }
-    var customer by rememberSaveable { mutableStateOf("") }
-    var note by rememberSaveable { mutableStateOf("") }
-    var discount by rememberSaveable { mutableStateOf("") }
-    var tableMenu by remember { mutableStateOf(false) }
     val byId = products.associateBy { it.id }
     val rows = draft.map { it.resolve(byId[it.productId]) }
     val lines = rows.mapNotNull { it.line }
     val subtotal = rows.sumOf { it.amount }
-    val reduction = discount.toBigDecimalOrNull() ?: BigDecimal.ZERO
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         StaffHeader("Tạo đơn tại quầy", back)
         // On compact windows the entire form can scroll while the grid has its own viewport.
@@ -40,23 +35,9 @@ internal fun CounterOrderScreen(products: List<MenuProduct>, categories: List<Me
             val form = if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier.fillMaxHeight()
             Column(form, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Surface {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Bàn (tuỳ chọn)", style = MaterialTheme.typography.labelMedium)
-                            Box {
-                                OutlinedButton(onClick = { tableMenu = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                                    shape = MaterialTheme.shapes.medium) { Text(table.ifBlank { "Mang đi" } + " ▾") }
-                                DropdownMenu(expanded = tableMenu, onDismissRequest = { tableMenu = false }) {
-                                    (listOf("") + (1..10).map { "Bàn T" + it.toString().padStart(2, '0') }).forEach {
-                                        DropdownMenuItem(text = { Text(it.ifBlank { "Mang đi" }) }, onClick = { table = it; tableMenu = false })
-                                    }
-                                }
-                            }
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text("Khách hàng", style = MaterialTheme.typography.labelMedium)
-                            Entry(customer, { customer = it }, "Vãng lai")
-                        }
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        Text("Bàn (tuỳ chọn)", style = MaterialTheme.typography.labelMedium)
+                        TablePicker(tables, order.tableId, true) { update(order.copy(tableId = it)) }
                     }
                 }
                 MenuSyncStatus(sync)
@@ -74,7 +55,7 @@ internal fun CounterOrderScreen(products: List<MenuProduct>, categories: List<Me
                                 if (row.issue != null) {
                                     Text(row.issue, color = MaterialTheme.colorScheme.error)
                                     Row {
-                                        TextButton(onClick = { draft = ArrayList(draft - item) }) { Text("Xóa") }
+                                        TextButton(onClick = { update(order.copy(items = draft - item)) }) { Text("Xóa") }
                                         val product = byId[item.productId]
                                         if (product?.available == true && product.variants.isNotEmpty()) {
                                             TextButton(onClick = { replacing = item.variantId; editing = product.id }) { Text("Đổi kích cỡ") }
@@ -83,16 +64,12 @@ internal fun CounterOrderScreen(products: List<MenuProduct>, categories: List<Me
                                 }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Entry(note, { note = it }, "Ghi chú", Modifier.weight(1.5f))
-                            Entry(discount, { if (it.length <= 9 && it.all { ch -> ch in '0'..'9' }) discount = it },
-                                "Giảm giá (đ)", Modifier.weight(1f), numeric = true)
-                        }
+                        Entry(order.note, { update(order.copy(note = it)) }, "Ghi chú", Modifier.fillMaxWidth())
                         HorizontalDivider()
-                        PriceRow("Tổng", dong((subtotal - reduction).coerceAtLeast(BigDecimal.ZERO)))
-                        if (reduction > subtotal) Text("Giảm giá vượt tổng đơn", color = MaterialTheme.colorScheme.error)
-                        OrderAction("Tạo đơn & thu tiền", { create(lines, customer, table, note, reduction) },
-                            enabled = !sync.loading && lines.isNotEmpty() && rows.all { it.issue == null } && reduction <= subtotal)
+                        PriceRow("Tạm tính", dong(subtotal))
+                        OrderAction("Tạo đơn", create, enabled = !sync.loading && sync.error == null &&
+                            lines.isNotEmpty() && rows.all { it.issue == null } &&
+                            (order.tableId == null || tables.any { it.id == order.tableId }))
                     }
                 }
             }
@@ -107,8 +84,9 @@ internal fun CounterOrderScreen(products: List<MenuProduct>, categories: List<Me
         MenuSelectionDialog(product, targetQuantities,
             { variantId, quantity ->
                 val variant = product.variants.first { it.id == variantId }
-                draft = ArrayList(draft.filterNot { it.productId == product.id && (it.variantId == variantId || it.variantId == replacing) })
-                    .apply { if (quantity > 0) add(DraftItem(product.id, variantId, product.name, variant.size, variant.price, quantity)) }
+                val remaining = draft.filterNot { it.productId == product.id && (it.variantId == variantId || it.variantId == replacing) }
+                val items = if (quantity > 0) remaining + DraftItem(product.id, variantId, product.name, variant.size, variant.price, quantity) else remaining
+                update(order.copy(items = items))
                 editing = null
             }, { editing = null })
     }

@@ -21,11 +21,13 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.se114.cafe.ui.theme.CafeRole
 import com.se114.cafe.ui.theme.CafeTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private enum class Tab(val label: String, val icon: ImageVector) {
@@ -37,18 +39,39 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 
 @Composable
 internal fun AdminScreen(model: AdminViewModel = viewModel()) {
-    val state by model.state.collectAsState()
-    AdminContent(state, Tab.Overview, model::save, model::save, model::deleteEmployee)
+    AdminContent(model, Tab.Overview)
+}
+
+private data class AdminRead<T>(val data: T? = null, val error: String? = null)
+
+@Composable
+private fun <T> adminRead(refresh: Int, revision: Int, period: Int = 0, fetch: suspend () -> T): AdminRead<T> {
+    var result by remember(period) { mutableStateOf(AdminRead<T>()) }
+    val preview = LocalInspectionMode.current
+    LaunchedEffect(refresh, revision, period) {
+        if (!preview) {
+            result = result.copy(error = null)
+            result = try {
+                AdminRead(data = fetch())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                result.copy(error = adminError(e))
+            }
+        }
+    }
+    return result
 }
 
 @Composable
-private fun AdminContent(
-    state: AdminState,
-    initialTab: Tab,
-    saveProduct: (Product) -> Unit,
-    saveEmployee: (Employee) -> Unit,
-    deleteEmployee: (Int) -> Unit
-) {
+private fun ReadStatus(read: AdminRead<*>) {
+    if (read.error != null) Banner(read.error, "Không tải được dữ liệu")
+    else if (read.data == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+}
+
+@Composable
+private fun AdminContent(model: AdminViewModel, initialTab: Tab) {
+    val write by model.write.collectAsState()
     var tab by rememberSaveable { mutableStateOf(initialTab) }
     val holder = rememberSaveableStateHolder()
     BackHandler(tab != Tab.Overview) { tab = Tab.Overview }
@@ -105,17 +128,40 @@ private fun AdminContent(
                     }
                 }
                 if (!overview) header()
-                key(refresh) {
-                    when (tab) {
-                        Tab.Overview -> OverviewScreen(state, list, header) { tab = Tab.Reports }
-                        Tab.Products -> ProductsScreen(state.products, list, saveProduct)
-                        Tab.Employees -> EmployeesScreen(state.employees, list, saveEmployee, deleteEmployee)
-                        Tab.Reports -> ReportsScreen(list)
+                when (tab) {
+                    Tab.Overview -> {
+                        val catalog = adminRead(refresh, write.revision) { model.catalog() }
+                        val staff = adminRead(refresh, write.revision) { model.employees() }
+                        val report = adminRead(refresh, write.revision) { model.report(14, rankingDays = 7) }
+                        OverviewScreen(catalog.data, staff.data?.size, report.data, list, header,
+                            status = { ReadStatus(catalog); ReadStatus(staff); ReadStatus(report) },
+                            openReports = { tab = Tab.Reports })
+                    }
+                    Tab.Products -> {
+                        val catalog = adminRead(refresh, write.revision) { model.catalog() }
+                        ReadStatus(catalog)
+                        catalog.data?.let { ProductsScreen(it, list, model) }
+                    }
+                    Tab.Employees -> {
+                        val staff = adminRead(refresh, write.revision) { model.employees() }
+                        ReadStatus(staff)
+                        staff.data?.let { EmployeesScreen(it, list, model) }
+                    }
+                    Tab.Reports -> {
+                        var twoWeeks by rememberSaveable { mutableStateOf(false) }
+                        val days = if (twoWeeks) 14 else 7
+                        val report = adminRead(refresh, write.revision, days) { model.report(days) }
+                        ReportsScreen(list, report.data, twoWeeks, { twoWeeks = it }) { ReadStatus(report) }
                     }
                 }
             }
         }
     }
+    if (write.busy || write.error != null) AlertDialog(
+        onDismissRequest = { if (!write.busy) model.dismissError() },
+        text = { Text(write.error ?: "Đang lưu…") },
+        confirmButton = { if (!write.busy) TextButton(model::dismissError) { Text("Đóng") } }
+    )
 }
 
 @Preview(name = "Tổng quan", group = "Admin", widthDp = 393, heightDp = 850, showBackground = true)
@@ -145,18 +191,12 @@ private fun ReportsScreenPreview() {
 @Composable
 private fun AdminPreview(initialTab: Tab) {
     CafeTheme(CafeRole.Admin) {
-        AdminContent(
-            state = remember { AdminState() },
-            initialTab = initialTab,
-            saveProduct = {},
-            saveEmployee = {},
-            deleteEmployee = {}
-        )
+        AdminContent(remember { AdminViewModel() }, initialTab)
     }
 }
 
 @Composable
-internal fun Banner(message: String, title: String = "Dữ liệu mẫu") {
+internal fun Banner(message: String, title: String) {
     Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.small, MaterialTheme.colorScheme.secondaryContainer) {
         Column(Modifier.padding(12.dp)) {
             Text(title, style = MaterialTheme.typography.labelLarge)

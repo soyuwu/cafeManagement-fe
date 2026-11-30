@@ -1,6 +1,8 @@
 package com.se114.cafe
 
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.*
+import com.se114.cafe.feature.staff.CounterDraft
+import com.se114.cafe.feature.order.OrderViewModel
 import androidx.compose.ui.test.*
 import com.se114.cafe.feature.menu.MenuCategory
 import com.se114.cafe.feature.staff.CounterOrderScreen
@@ -23,8 +25,9 @@ class StaffMenuTest {
         val products = mutableStateOf(listOf(coffee))
         compose.setContent {
             CafeTheme {
+                var draft by remember { mutableStateOf(CounterDraft()) }
                 CounterOrderScreen(products.value, listOf(MenuCategory("1", "Cà phê"), MenuCategory("2", "Trà")),
-                    {}, {}, {}) { _, _, _, _, _ -> }
+                    {}, {}, {}, draft, emptyList(), { draft = it }) {}
             }
         }
         compose.onNodeWithText("Trà").performClick()
@@ -33,11 +36,11 @@ class StaffMenuTest {
         compose.onNodeWithText("Từ 30.000đ").performClick()
         compose.onNodeWithText("Cập nhật · 30.000đ").performClick()
         compose.runOnIdle { products.value = listOf(coffee.copy(variants = listOf(large), minPrice = large.price)) }
-        compose.onNodeWithText("Tạo đơn & thu tiền").assertIsNotEnabled()
+        compose.onNodeWithText("Tạo đơn").assertIsNotEnabled()
         compose.onNodeWithText("Đổi kích cỡ").performScrollTo().performClick()
         compose.onNodeWithText("Cập nhật · 40.000đ").performClick()
         compose.onNodeWithText("1 × Latte (L)").assertIsDisplayed()
-        compose.onNodeWithText("Tạo đơn & thu tiền").assertIsEnabled()
+        compose.onNodeWithText("Tạo đơn").assertIsEnabled()
         val repriced = large.copy(price = 45000.toBigDecimal())
         compose.runOnIdle { products.value = listOf(coffee.copy(variants = listOf(repriced), minPrice = repriced.price)) }
         compose.onNodeWithText("Đơn giá đã cập nhật").assertIsDisplayed()
@@ -50,12 +53,13 @@ class StaffMenuTest {
                 android.Manifest.permission.ACCESS_LOCAL_NETWORK)
         }
         val model = StaffOrdersViewModel(listOf(
-            MenuProduct("milk", "Cà phê sữa đá", "Cà phê", listOf(ProductVariantResponse(2, "M", 35000.toBigDecimal(), true),
+            MenuProduct("11", "Cà phê sữa đá", "Cà phê", listOf(ProductVariantResponse(2, "M", 35000.toBigDecimal(), true),
                 ProductVariantResponse(1, "S", 40000.toBigDecimal(), true)), minPrice = 35000.toBigDecimal()),
-            MenuProduct("salt", "Cà phê muối", "Cà phê", listOf(ProductVariantResponse(2, "M", 35000.toBigDecimal(), true)), available = false, minPrice = 35000.toBigDecimal()),
-            MenuProduct("empty", "Trà", "Trà", emptyList())
+            MenuProduct("12", "Cà phê muối", "Cà phê", listOf(ProductVariantResponse(2, "M", 35000.toBigDecimal(), true)), available = false, minPrice = 35000.toBigDecimal()),
+            MenuProduct("13", "Trà", "Trà", emptyList())
         ))
-        compose.setContent { CafeTheme { AppNavGraph(model) } }
+        val orders = OrderViewModel(OrderTestApi(), 1, 0)
+        compose.setContent { CafeTheme { AppNavGraph(model, orders) } }
         compose.onNodeWithText("Tạo đơn tại quầy", substring = true).performClick()
         compose.onNodeWithText("Cà phê muối").performClick()
         compose.onNodeWithText("M · 35.000đ").assertIsDisplayed()
@@ -71,10 +75,10 @@ class StaffMenuTest {
         compose.onNodeWithText("M · 35.000đ").performClick()
         compose.onNodeWithText("Cập nhật · 35.000đ").performClick()
         compose.onNodeWithText("1 × Cà phê sữa đá (M)").assertIsDisplayed()
-        compose.onNodeWithText("Tạo đơn & thu tiền").performClick()
+        compose.onNodeWithText("Tạo đơn").performClick()
         compose.onNodeWithText("Xác nhận đã thu 35.000đ").performScrollTo().performClick()
         compose.onNodeWithText("Đã thanh toán").assertExists()
         compose.onNodeWithContentDescription("Quay lại").performClick()
-        compose.onNodeWithText("#A-0001").assertIsDisplayed()
+        compose.onNodeWithText("CF-123").assertIsDisplayed()
     }
 }

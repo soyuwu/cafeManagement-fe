@@ -1,5 +1,7 @@
 package com.se114.cafe.network
 
+import com.se114.cafe.network.api.OrderApi
+import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
@@ -16,4 +18,9 @@ object RetrofitClient {
             )
             .build()
 
+    // Order creation and payment have no idempotency key on the backend.
+    internal val orderApi: OrderApi = retrofit.newBuilder()
+        .client(OkHttpClient.Builder().retryOnConnectionFailure(false).build())
+        .build()
+        .create(OrderApi::class.java)
 }

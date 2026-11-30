@@ -14,12 +14,12 @@ import kotlinx.coroutines.delay
 internal data class MenuSync(val loading: Boolean, val error: String?, val retry: () -> Unit)
 
 @Composable
-internal fun rememberMenuSync(refreshProducts: suspend () -> Unit, refreshAvailability: suspend () -> Unit): MenuSync {
+internal fun rememberMenuSync(refreshProducts: suspend () -> Unit, refreshAvailability: suspend () -> Unit, revision: Int = 0): MenuSync {
     var attempt by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle, attempt) {
+    LaunchedEffect(lifecycle, attempt, revision) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var needsSnapshot = true
             loading = true

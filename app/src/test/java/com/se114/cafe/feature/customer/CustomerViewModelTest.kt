@@ -12,6 +12,19 @@ class CustomerViewModelTest {
     private val product = MenuProduct("7", "Latte", "1", listOf(small, large))
     private val menu = MenuData(listOf(product))
 
+    @Test fun customerDraft_survivesANewViewModelInTheSameProcess() {
+        val first = CustomerViewModel()
+        try {
+            first.selectTable(3)
+            first.setNote("ít đá")
+            val reopened = CustomerViewModel()
+            assertEquals(3L, reopened.state.value.tableId)
+            assertEquals("ít đá", reopened.state.value.note)
+        } finally {
+            first.clearCart()
+        }
+    }
+
     @Test fun cart_keepsSizesSeparateAndRemovesZeroQuantity() {
         val model = CustomerViewModel(CustomerState(menu), null)
         model.setQuantity("7", small.id, 1)

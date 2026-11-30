@@ -33,3 +33,7 @@ captures/
 # Signing keys
 *.jks
 *.keystore
+
+docs/
+seed-demo.sql
+luong-staff-nhan-don.md

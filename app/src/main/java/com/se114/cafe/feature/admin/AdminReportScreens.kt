@@ -22,13 +22,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import com.se114.cafe.feature.menu.dong
+import com.se114.cafe.network.api.RankedProduct
+import java.text.NumberFormat
+import java.util.Locale
+import kotlin.math.ceil
 import kotlinx.coroutines.launch
 
 @Composable
 internal fun OverviewScreen(
-    state: AdminState,
+    catalog: Catalog?,
+    employeeCount: Int?,
+    report: AdminReport?,
     list: LazyListState,
     header: @Composable () -> Unit,
+    status: @Composable () -> Unit,
     openReports: () -> Unit
 ) {
     LazyColumn(
@@ -37,40 +45,40 @@ internal fun OverviewScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item { header() }
-        item {
-            Banner("Doanh thu và top món là số liệu minh họa. Sản phẩm và nhân viên cập nhật trong phiên Admin.", "Chế độ dữ liệu mẫu")
-        }
+        item { Column { status() } }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Statistic("Sản phẩm", state.products.size, Modifier.weight(1f))
-                Statistic("Còn bán", state.products.count { it.status == Availability.Available }, Modifier.weight(1f))
-                Statistic("Nhân viên", state.employees.size, Modifier.weight(1f))
+                Statistic("Sản phẩm", catalog?.products?.size, Modifier.weight(1f))
+                Statistic("Còn bán", catalog?.products?.count { it.status == Availability.Available }, Modifier.weight(1f))
+                Statistic("Nhân viên", employeeCount, Modifier.weight(1f))
             }
         }
-        item { RevenueTotal(revenue.takeLast(7), "Doanh thu 7 ngày mẫu", openReports) }
-        item { RevenueChart(revenue, overview = true) }
+        if (report == null) return@LazyColumn
+        item { RevenueTotal(report.days.takeLast(7), "Doanh thu 7 ngày", openReports) }
+        item { RevenueChart(report.days, overview = true) }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Top 3 sản phẩm", style = MaterialTheme.typography.titleLarge)
-                Muted("Theo số lượng bán trong 7 ngày mẫu")
+                Muted("Theo số lượng bán trong 7 ngày")
             }
         }
-        itemsIndexed(ranking(false).take(3)) { index, product -> RankingCard(index + 1, product) }
+        if (report.ranking.isEmpty()) item { Muted("Chưa có sản phẩm bán trong kỳ.") }
+        itemsIndexed(report.ranking.take(3)) { index, product -> RankingCard(index + 1, product) }
     }
 }
 
 @Composable
-internal fun ReportsScreen(list: LazyListState) {
+internal fun ReportsScreen(
+    list: LazyListState, report: AdminReport?, twoWeeks: Boolean,
+    changePeriod: (Boolean) -> Unit, status: @Composable () -> Unit
+) {
     var showRanking by rememberSaveable { mutableStateOf(false) }
-    var twoWeeks by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val days = if (twoWeeks) revenue else revenue.takeLast(7)
-    val products = ranking(twoWeeks)
     val colors = MaterialTheme.colorScheme
     val reset: () -> Unit = { scope.launch { list.scrollToItem(0) } }
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Banner("Số liệu minh họa tháng 11/2026, chưa kết nối API.")
+        status()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Filter("Doanh thu", !showRanking, Modifier.weight(1f)) {
                 showRanking = false
@@ -88,17 +96,17 @@ internal fun ReportsScreen(list: LazyListState) {
                     shape = MaterialTheme.shapes.medium
                 ) {
                     Row(Modifier.heightIn(min = 48.dp).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (twoWeeks) "14 ngày mẫu" else "7 ngày mẫu", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        Text(if (twoWeeks) "14 ngày" else "7 ngày", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
                         Icon(Icons.Outlined.ExpandMore, null, Modifier.size(16.dp))
                     }
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = colors.surface, tonalElevation = 0.dp, shadowElevation = 0.dp) {
                     listOf(false, true).forEach { option ->
                         DropdownMenuItem(
-                            text = { Text(if (option) "14 ngày mẫu" else "7 ngày mẫu") },
+                            text = { Text(if (option) "14 ngày" else "7 ngày") },
                             modifier = if (option == twoWeeks) Modifier.background(colors.secondaryContainer) else Modifier,
                             onClick = {
-                                twoWeeks = option
+                                changePeriod(option)
                                 menu = false
                                 reset()
                             }
@@ -110,29 +118,29 @@ internal fun ReportsScreen(list: LazyListState) {
     }
     HorizontalDivider()
     LazyColumn(state = list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (report == null) return@LazyColumn
+        val products = report.ranking
+        val days = report.days
         if (showRanking) {
             item {
                 Panel {
                     Text("Top sản phẩm theo số lượng bán", style = MaterialTheme.typography.titleMedium)
                     Muted("Trục dọc: số món • Trục ngang: thứ hạng")
-                    val step = if (twoWeeks) 32 else 17
-                    BarChart(
-                        products.mapIndexed { index, product -> Bar("#${index + 1}", product.quantity) },
-                        (0..3).map { it * step }, step * 4
-                    )
+                    if (products.isEmpty()) Muted("Chưa có sản phẩm bán trong kỳ.")
+                    else BarChart(products.mapIndexed { index, product -> Bar("#${index + 1}", product.quantity.toDouble()) })
                 }
             }
             item { Text("Chi tiết xếp hạng", style = MaterialTheme.typography.titleMedium) }
             itemsIndexed(products) { index, product -> RankingCard(index + 1, product) }
         } else {
-            item { RevenueTotal(days, "Tổng doanh thu mẫu") }
+            item { RevenueTotal(days, "Tổng doanh thu") }
             item { RevenueChart(days) }
             item { Text("Chi tiết theo ngày", style = MaterialTheme.typography.titleMedium) }
-            items(days, key = { it.day }) { day ->
+            items(days, key = { it.date.toEpochDay() }) { day ->
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth()) {
                         Text(day.label, Modifier.weight(1f), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                        Text(money(day.thousands * 1000), style = MaterialTheme.typography.labelLarge)
+                        Text(dong(day.amount), style = MaterialTheme.typography.labelLarge)
                     }
                     HorizontalDivider()
                 }
@@ -142,14 +150,14 @@ internal fun ReportsScreen(list: LazyListState) {
 }
 
 @Composable
-private fun Statistic(label: String, value: Int, modifier: Modifier) {
+private fun Statistic(label: String, value: Int?, modifier: Modifier) {
     Surface(
         modifier, MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Muted(label)
-            Text(value.toString(), style = MaterialTheme.typography.headlineSmall)
+            Text(value?.toString() ?: "—", style = MaterialTheme.typography.headlineSmall)
         }
     }
 }
@@ -158,8 +166,8 @@ private fun Statistic(label: String, value: Int, modifier: Modifier) {
 private fun RevenueTotal(days: List<DayRevenue>, title: String, open: (() -> Unit)? = null) {
     Panel {
         Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        Text(money(days.sumOf { it.thousands } * 1000), style = MaterialTheme.typography.headlineSmall)
-        Muted("${days.first().label} – ${days.last().label}/2026")
+        Text(dong(days.sumOf { it.amount }), style = MaterialTheme.typography.headlineSmall)
+        Muted("${days.first().date.format(fullDate)} – ${days.last().date.format(fullDate)}")
         if (open != null) TextButton(open) { Text("Xem báo cáo", color = MaterialTheme.colorScheme.secondary) }
     }
 }
@@ -170,31 +178,38 @@ private fun RevenueChart(days: List<DayRevenue>, overview: Boolean = false) {
         Text("Doanh thu theo ngày", style = MaterialTheme.typography.titleMedium)
         Muted("Trục dọc: nghìn đồng")
         key(days.size) {
-            BarChart(days.map { Bar(it.label, it.thousands) }, (0..2200 step 200).toList(), 2200, overview)
+            BarChart(days.map { Bar(it.label, it.amount.movePointLeft(3).toDouble()) }, overview)
         }
         if (days.size > 7) Muted("Vuốt ngang biểu đồ để xem thêm ngày.")
     }
 }
 
 @Composable
-private fun RankingCard(position: Int, product: Ranking) {
+private fun RankingCard(position: Int, product: RankedProduct) {
     Panel {
-        Text("#$position · ${product.name}", style = MaterialTheme.typography.titleMedium)
+        Text("#$position · ${product.productName}", style = MaterialTheme.typography.titleMedium)
         Text("Đã bán: ${product.quantity} món", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Doanh thu mẫu: ${money(product.quantity * product.price)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+        Text("Doanh thu: ${dong(product.revenue)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
     }
 }
 
-private data class Bar(val label: String, val value: Int)
+private val fullDate = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")
+private data class Bar(val label: String, val value: Double)
 
 @Composable
-private fun BarChart(bars: List<Bar>, ticks: List<Int>, maximum: Int, latestFirst: Boolean = false) {
+private fun BarChart(bars: List<Bar>, latestFirst: Boolean = false) {
+    if (bars.isEmpty()) return
+    val step = ceil(bars.maxOf { it.value } / 4).coerceAtLeast(1.0)
+    val ticks = (0..4).map { it * step }
+    val maximum = ticks.last()
+    val number = remember { NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN")) }
+
     val colors = MaterialTheme.colorScheme
     val style = MaterialTheme.typography.bodySmall.copy(color = colors.onSurfaceVariant)
     val measurer = rememberTextMeasurer()
-    val axes = ticks.map { measurer.measure(number(it), style) }
+    val axes = ticks.map { measurer.measure(number.format(it), style) }
     val labels = bars.map { measurer.measure(it.label, style) }
-    val description = bars.joinToString(", ") { "${it.label}: ${number(it.value)}" }
+    val description = bars.joinToString(", ") { "${it.label}: ${number.format(it.value)}" }
     val axisWidth = axes.maxOf { it.size.width }
     val density = LocalDensity.current
     val axisDp = with(density) { axisWidth.toDp() } + 4.dp
@@ -207,7 +222,7 @@ private fun BarChart(bars: List<Bar>, ticks: List<Int>, maximum: Int, latestFirs
             Canvas(Modifier.width(axisDp).fillMaxHeight()) {
                 val bottom = size.height - labels.first().size.height - 8.dp.toPx()
                 ticks.forEachIndexed { index, tick ->
-                    val y = bottom - (bottom - top) * tick / maximum
+                    val y = bottom - (bottom - top) * (tick / maximum).toFloat()
                     val label = axes[index]
                     drawText(label, topLeft = Offset(axisWidth - label.size.width.toFloat(), y - label.size.height / 2f))
                 }
@@ -218,13 +233,13 @@ private fun BarChart(bars: List<Bar>, ticks: List<Int>, maximum: Int, latestFirs
                     val bottom = size.height - labels.first().size.height - 8.dp.toPx()
                     val height = bottom - top
                     ticks.forEach { tick ->
-                        val y = bottom - height * tick / maximum
+                        val y = bottom - height * (tick / maximum).toFloat()
                         drawLine(colors.outline, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
                     }
                     val slotPx = slot.toPx()
                     bars.forEachIndexed { index, bar ->
                         val center = slotPx * (index + 0.5f)
-                        val barHeight = height * bar.value / maximum
+                        val barHeight = height * (bar.value / maximum).toFloat()
                         drawRect(colors.secondary, Offset(center - slotPx / 4, bottom - barHeight), Size(slotPx / 2, barHeight))
                         val label = labels[index]
                         drawText(label, topLeft = Offset(center - label.size.width / 2f, bottom + 6.dp.toPx()))
