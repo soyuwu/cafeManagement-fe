@@ -1,19 +1,41 @@
 package com.se114.cafe.navigation
 
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.layout.Column
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
-import androidx.navigation.compose.*
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.se114.cafe.feature.admin.AdminScreen
-import com.se114.cafe.feature.customer.*
+import com.se114.cafe.feature.customer.CartScreen
+import com.se114.cafe.feature.customer.CustomerViewModel
+import com.se114.cafe.feature.customer.MenuScreen
 import com.se114.cafe.feature.customer.OrdersScreen as CustomerOrdersScreen
+import com.se114.cafe.feature.customer.activeCard
+import com.se114.cafe.feature.customer.pastCard
 import com.se114.cafe.feature.menu.rememberMenuSync
-import com.se114.cafe.feature.order.*
-import com.se114.cafe.feature.staff.*
+import com.se114.cafe.feature.order.OrderFeedback
+import com.se114.cafe.feature.order.OrderReadStatus
+import com.se114.cafe.feature.order.OrderViewModel
+import com.se114.cafe.feature.order.rememberOrderRead
+import com.se114.cafe.feature.staff.CounterDraft
+import com.se114.cafe.feature.staff.CounterOrderScreen
+import com.se114.cafe.feature.staff.OrderDetailScreen
 import com.se114.cafe.feature.staff.OrdersScreen as StaffOrdersScreen
+import com.se114.cafe.feature.staff.StaffHeader
+import com.se114.cafe.feature.staff.StaffOrdersViewModel
+import com.se114.cafe.feature.staff.stage
 import com.se114.cafe.ui.theme.CafeRole
 import com.se114.cafe.ui.theme.CafeTheme
 
@@ -30,10 +52,18 @@ fun AppNavGraph(model: StaffOrdersViewModel = viewModel(), orders: OrderViewMode
             composable("orders") {
                 var retry by remember { mutableIntStateOf(0) }
                 val queue = rememberOrderRead(retry, action.revision, orders::queue)
-                StaffOrdersScreen(menu, queue, { retry++ }, { nav.navigate("orders/$it") },
-                    { nav.navigate("counter") }, orders::status,
-                    { id, available -> orders.availability(id.toLong(), available) { model.setAvailability(id, it) } },
-                    model::refreshProducts, model::refreshAvailability, { nav.navigate("admin") })
+                StaffOrdersScreen(
+                    state = menu,
+                    queue = queue,
+                    retry = { retry++ },
+                    open = { nav.navigate("orders/$it") },
+                    create = { nav.navigate("counter") },
+                    advance = orders::status,
+                    toggleAvailability = { id, available -> orders.availability(id.toLong(), available) { model.setAvailability(id, it) } },
+                    refreshProducts = model::refreshProducts,
+                    refreshAvailability = model::refreshAvailability,
+                    openAdmin = { nav.navigate("admin") }
+                )
             }
             composable("admin") {
                 CafeTheme(CafeRole.Admin) { AdminScreen() }
@@ -47,12 +77,19 @@ fun AppNavGraph(model: StaffOrdersViewModel = viewModel(), orders: OrderViewMode
                         orders.openedOrder()
                     }
                 }
-                Column {
-                    OrderReadStatus(tables) { retry++ }
-                    CounterOrderScreen(menu.products, menu.categories, model::refreshProducts, model::refreshAvailability,
-                        { nav.popBackStack() }, draft, tables.data.orEmpty(), model::editDraft, action.revision) {
-                        orders.create(draft.request(), atCounter = true) { model.editDraft(CounterDraft()) }
-                    }
+                CounterOrderScreen(
+                    products = menu.products,
+                    categories = menu.categories,
+                    refreshProducts = model::refreshProducts,
+                    refreshAvailability = model::refreshAvailability,
+                    back = { nav.popBackStack() },
+                    order = draft,
+                    tables = tables.data.orEmpty(),
+                    update = model::editDraft,
+                    revision = action.revision,
+                    readStatus = { OrderReadStatus(tables) { retry++ } }
+                ) {
+                    orders.create(draft.request(), atCounter = true) { model.editDraft(CounterDraft()) }
                 }
             }
             composable("orders/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
@@ -61,14 +98,19 @@ fun AppNavGraph(model: StaffOrdersViewModel = viewModel(), orders: OrderViewMode
                 val detail = rememberOrderRead(id to retry, action.revision) { orders.detail(id) }
                 val order = detail.data
                 if (order == null) {
-                    Column {
-                        StaffHeader("Chi tiết đơn", { nav.popBackStack() })
-                        OrderReadStatus(detail) { retry++ }
+                    Scaffold(topBar = { StaffHeader("Chi tiết đơn", { nav.popBackStack() }) }) { padding ->
+                        androidx.compose.foundation.layout.Box(Modifier.padding(padding)) {
+                            OrderReadStatus(detail) { retry++ }
+                        }
                     }
                 } else {
-                    OrderDetailScreen(order, { nav.popBackStack() },
-                        { order.stage.next?.let { orders.status(id, it) } },
-                        { orders.status(id, "CANCELLED") }, { transfer, ref -> orders.pay(order, transfer, ref) })
+                    OrderDetailScreen(
+                        order = order,
+                        back = { nav.popBackStack() },
+                        advance = { order.stage.next?.let { orders.status(id, it) } },
+                        cancel = { orders.status(id, "CANCELLED") },
+                        collect = { transfer, ref -> orders.pay(order, transfer, ref) }
+                    )
                 }
             }
         }
@@ -103,22 +145,29 @@ fun AppNavGraphCustomer(model: CustomerViewModel = viewModel(), orders: OrderVie
                         orders.openedOrder()
                     }
                 }
-                Column {
-                    OrderReadStatus(tables) { retry++ }
-                    CartScreen(state, sync, model::setQuantity, model::setNote, tables.data.orEmpty(), model::selectTable,
-                        { state.request()?.let { orders.create(it, atCounter = false, model::clearCart) } },
-                        { nav.popBackStack() })
-                }
+                CartScreen(
+                    state = state,
+                    sync = sync,
+                    onQuantityChange = model::setQuantity,
+                    onNoteChange = model::setNote,
+                    tables = tables.data.orEmpty(),
+                    selectTable = model::selectTable,
+                    submit = { state.request()?.let { orders.create(it, atCounter = false, model::clearCart) } },
+                    onBack = { nav.popBackStack() },
+                    readStatus = { OrderReadStatus(tables) { retry++ } }
+                )
             }
             composable(CustomerOrders) {
                 var retry by remember { mutableIntStateOf(0) }
                 val history = rememberOrderRead(retry, action.revision, orders::history)
                 val (active, past) = history.data.orEmpty().partition { it.orderStatus in setOf("PENDING", "PREPARING", "READY") }
-                Column {
-                    OrderReadStatus(history) { retry++ }
-                    CustomerOrdersScreen(active.map { it.activeCard() }, past.map { it.pastCard() },
-                        onBackClick = { nav.popBackStack() }, loaded = history.data != null)
-                }
+                CustomerOrdersScreen(
+                    activeOrders = active.map { it.activeCard() },
+                    pastOrders = past.map { it.pastCard() },
+                    onBackClick = { nav.popBackStack() },
+                    loaded = history.data != null,
+                    readStatus = { OrderReadStatus(history) { retry++ } }
+                )
             }
         }
         OrderFeedback(action, orders::clearError)

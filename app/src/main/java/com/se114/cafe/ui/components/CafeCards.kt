@@ -25,6 +25,7 @@ enum class CafeStatusTone { Success, Warning, Info, Error, Neutral }
 
 /**
  * Flat status pill pairing semantic foreground text with a muted tinted container (DESIGN.md section 5).
+ * Neutral badges add a 1px outline so they remain legible when placed inside selected secondaryContainer cards.
  */
 @Composable
 fun StatusBadge(
@@ -45,7 +46,8 @@ fun StatusBadge(
         modifier = modifier,
         shape = MaterialTheme.shapes.small,
         color = fill,
-        contentColor = ink
+        contentColor = ink,
+        border = if (tone == CafeStatusTone.Neutral) BorderStroke(1.dp, scheme.outline) else null
     ) {
         Text(
             text = label,
@@ -56,12 +58,14 @@ fun StatusBadge(
 }
 
 /**
- * Flat Material 3 OutlinedCard wrapper enforcing 0.dp elevation and 1px outline separation.
+ * Flat Material 3 OutlinedCard wrapper enforcing 0.dp elevation, strict 1dp borders (DESIGN.md §1.1 & §6),
+ * and proper Material 3 disabled visual feedback when [enabled] is false.
  */
 @Composable
 fun CafeCard(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
+    enabled: Boolean = true,
     useSurfaceContainer: Boolean = false,
     shape: Shape = MaterialTheme.shapes.large,
     containerColor: Color = when {
@@ -70,7 +74,7 @@ fun CafeCard(
         else -> MaterialTheme.colorScheme.surface
     },
     border: BorderStroke = BorderStroke(
-        width = if (selected) 2.dp else 1.dp,
+        width = 1.dp,
         color = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
     ),
     contentPadding: PaddingValues = PaddingValues(16.dp),
@@ -78,10 +82,18 @@ fun CafeCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val scheme = MaterialTheme.colorScheme
     val colors = CardDefaults.outlinedCardColors(
         containerColor = containerColor,
-        contentColor = MaterialTheme.colorScheme.onSurface
+        contentColor = scheme.onSurface,
+        disabledContainerColor = scheme.surfaceContainerLow,
+        disabledContentColor = scheme.onSurface.copy(alpha = 0.38f)
     )
+    val effectiveBorder = if (enabled) {
+        border
+    } else {
+        BorderStroke(1.dp, scheme.outline.copy(alpha = 0.38f))
+    }
     val elevation = CardDefaults.outlinedCardElevation(
         defaultElevation = 0.dp,
         pressedElevation = 0.dp,
@@ -103,17 +115,18 @@ fun CafeCard(
             shape = shape,
             colors = colors,
             elevation = elevation,
-            border = border,
+            border = effectiveBorder,
             content = body
         )
     } else {
         OutlinedCard(
             onClick = onClick,
             modifier = modifier.semantics { this.selected = selected },
+            enabled = enabled,
             shape = shape,
             colors = colors,
             elevation = elevation,
-            border = border,
+            border = effectiveBorder,
             content = body
         )
     }
