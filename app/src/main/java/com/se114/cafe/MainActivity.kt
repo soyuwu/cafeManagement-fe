@@ -6,7 +6,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.se114.cafe.navigation.AppNavGraph
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.se114.cafe.feature.auth.LoginScreen
+import com.se114.cafe.feature.auth.SignUpScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -17,12 +25,28 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         )
         setContent {
-            AppNavGraph(startDestination = "admin")
-//            when {
-//                BuildConfig.ADMIN_ID > 0 -> AppNavGraph(startDestination = "admin")
-//                BuildConfig.STAFF_ID > 0 -> AppNavGraph()
-//                else -> AppNavGraphCustomer()
-//            }
+            AuthNavGraph()
+        }
+    }
+}
+
+@Composable
+private fun AuthNavGraph() {
+    Box(Modifier.safeDrawingPadding()) {
+        val nav = rememberNavController()
+        NavHost(nav, startDestination = "login") {
+            composable("login") {
+                LoginScreen(
+                    onLogin = { _, _ -> },
+                    onSignUp = { nav.navigate("signup") { launchSingleTop = true } }
+                )
+            }
+            composable("signup") {
+                SignUpScreen(
+                    onSignUp = { _, _, _, _ -> },
+                    onBack = { nav.popBackStack("login", inclusive = false) }
+                )
+            }
         }
     }
 }
