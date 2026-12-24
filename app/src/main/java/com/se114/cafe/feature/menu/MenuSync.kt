@@ -1,5 +1,6 @@
 package com.se114.cafe.feature.menu
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -44,12 +45,29 @@ internal fun rememberMenuSync(refreshProducts: suspend () -> Unit, refreshAvaila
 
 @Composable
 internal fun MenuSyncStatus(sync: MenuSync) {
+    val colors = MaterialTheme.colorScheme
     if (sync.loading) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
     } else if (sync.error != null) {
-        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(sync.error, Modifier.weight(1f))
-            TextButton(onClick = sync.retry) { Text("Thử lại") }
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            shape = MaterialTheme.shapes.small,
+            color = colors.errorContainer,
+            contentColor = colors.onErrorContainer,
+            border = BorderStroke(1.dp, colors.error)
+        ) {
+            Row(
+                Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(sync.error, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                TextButton(
+                    onClick = sync.retry,
+                    colors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer)
+                ) { Text("Thử lại") }
+            }
         }
     }
 }

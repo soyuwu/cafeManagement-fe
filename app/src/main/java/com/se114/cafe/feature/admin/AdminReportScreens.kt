@@ -2,16 +2,34 @@ package com.se114.cafe.feature.admin
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -24,10 +42,13 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.se114.cafe.feature.menu.dong
 import com.se114.cafe.network.api.RankedProduct
+import com.se114.cafe.ui.components.CafeCard
+import com.se114.cafe.ui.components.CafeDropdown
+import com.se114.cafe.ui.components.CafeSegmentedRow
+import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.ceil
-import kotlinx.coroutines.launch
 
 @Composable
 internal fun OverviewScreen(
@@ -69,51 +90,41 @@ internal fun OverviewScreen(
 
 @Composable
 internal fun ReportsScreen(
-    list: LazyListState, report: AdminReport?, twoWeeks: Boolean,
-    changePeriod: (Boolean) -> Unit, status: @Composable () -> Unit
+    list: LazyListState,
+    report: AdminReport?,
+    twoWeeks: Boolean,
+    changePeriod: (Boolean) -> Unit,
+    status: @Composable () -> Unit
 ) {
     var showRanking by rememberSaveable { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
     val reset: () -> Unit = { scope.launch { list.scrollToItem(0) } }
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         status()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Filter("Doanh thu", !showRanking, Modifier.weight(1f)) {
-                showRanking = false
-                reset()
-            }
-            Filter("Top sản phẩm", showRanking, Modifier.weight(1f)) {
-                showRanking = true
-                reset()
-            }
-            Box(Modifier.weight(1.12f)) {
-                Surface(
-                    onClick = { menu = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    border = BorderStroke(1.dp, colors.outline),
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Row(Modifier.heightIn(min = 48.dp).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (twoWeeks) "14 ngày" else "7 ngày", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-                        Icon(Icons.Outlined.ExpandMore, null, Modifier.size(16.dp))
-                    }
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = colors.surface, tonalElevation = 0.dp, shadowElevation = 0.dp) {
-                    listOf(false, true).forEach { option ->
-                        DropdownMenuItem(
-                            text = { Text(if (option) "14 ngày" else "7 ngày") },
-                            modifier = if (option == twoWeeks) Modifier.background(colors.secondaryContainer) else Modifier,
-                            onClick = {
-                                changePeriod(option)
-                                menu = false
-                                reset()
-                            }
-                        )
-                    }
-                }
-            }
+            CafeSegmentedRow(
+                options = listOf(false, true),
+                selected = showRanking,
+                label = { if (it) "Top sản phẩm" else "Doanh thu" },
+                onSelect = { rankingTab ->
+                    showRanking = rankingTab
+                    reset()
+                },
+                modifier = Modifier.weight(1.55f),
+                compact = true
+            )
+            CafeDropdown(
+                selectedLabel = if (twoWeeks) "14 ngày" else "7 ngày",
+                items = listOf(false, true),
+                itemLabel = { if (it) "14 ngày" else "7 ngày" },
+                onSelect = { option ->
+                    changePeriod(option)
+                    reset()
+                },
+                modifier = Modifier.weight(1f),
+                selectedItem = twoWeeks
+            )
         }
     }
     HorizontalDivider()
@@ -151,14 +162,14 @@ internal fun ReportsScreen(
 
 @Composable
 private fun Statistic(label: String, value: Int?, modifier: Modifier) {
-    Surface(
-        modifier, MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    CafeCard(
+        modifier = modifier,
+        useSurfaceContainer = true,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        contentPadding = PaddingValues(12.dp)
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Muted(label)
-            Text(value?.toString() ?: "—", style = MaterialTheme.typography.headlineSmall)
-        }
+        Muted(label)
+        Text(value?.toString() ?: "—", style = MaterialTheme.typography.headlineSmall)
     }
 }
 

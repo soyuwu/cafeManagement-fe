@@ -10,11 +10,15 @@ import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.se114.cafe.ui.components.CafeSystemBarStyle
 
 @Composable
 internal fun menuNetworkReady(back: () -> Unit): Boolean {
@@ -46,17 +51,33 @@ internal fun menuNetworkReady(back: () -> Unit): Boolean {
     }
     if (granted) return true
 
+    CafeSystemBarStyle(darkHeader = false)
     val openSettings = requested && !activity.shouldShowRequestPermissionRationale(permission)
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Center) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, androidx.compose.ui.Alignment.CenterVertically)
+    ) {
         Text("Cho phép truy cập mạng cục bộ để tải thực đơn từ máy chạy backend.")
-        Button(onClick = {
-            if (openSettings) {
-                activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.fromParts("package", activity.packageName, null)))
-            } else {
-                launcher.launch(permission)
-            }
-        }) { Text(if (openSettings) "Mở cài đặt quyền" else "Cho phép kết nối") }
+        Button(
+            onClick = {
+                if (openSettings) {
+                    activity.startActivity(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", activity.packageName, null)
+                        )
+                    )
+                } else {
+                    launcher.launch(permission)
+                }
+            },
+            shape = MaterialTheme.shapes.medium
+        ) { Text(if (openSettings) "Mở cài đặt quyền" else "Cho phép kết nối") }
         TextButton(onClick = back) { Text("Quay lại") }
     }
     return false
