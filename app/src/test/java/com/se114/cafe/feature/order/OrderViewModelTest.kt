@@ -44,7 +44,7 @@ class OrderViewModelTest {
     }.build()
     private val api = Retrofit.Builder().baseUrl("http://localhost/").client(client)
         .addConverterFactory(GsonConverterFactory.create()).build().create(OrderApi::class.java)
-    private val model = OrderViewModel(api, 11, 23)
+    private val model = OrderViewModel(api)
 
     @Before fun setup() = Dispatchers.setMain(UnconfinedTestDispatcher())
     @After fun cleanup() = Dispatchers.resetMain()
@@ -62,7 +62,7 @@ class OrderViewModelTest {
         assertEquals(1, cleared)
         val (path, actor, body) = requests.single()
         assertEquals("POST /api/orders", path)
-        assertEquals("23", actor)
+        assertNull(actor)
         val json = JsonParser.parseString(body).asJsonObject
         assertEquals(9L, json["tableId"].asLong)
         assertEquals(7L, json["items"].asJsonArray[0].asJsonObject["variantId"].asLong)
@@ -79,7 +79,7 @@ class OrderViewModelTest {
         assertNull(state.createdId)
         assertNotNull(state.error)
         assertEquals("POST /api/staff/orders", requests.single().first)
-        assertEquals("11", requests.single().second)
+        assertNull(requests.single().second)
     }
 
     @Test fun statusAndPayment_useServerIdAndExactDecimalTotal() = runBlocking {

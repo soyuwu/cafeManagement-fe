@@ -58,7 +58,7 @@ class StaffMenuTest {
             MenuProduct("12", "Cà phê muối", "Cà phê", listOf(ProductVariantResponse(2, "M", 35000.toBigDecimal(), true)), available = false, minPrice = 35000.toBigDecimal()),
             MenuProduct("13", "Trà", "Trà", emptyList())
         ))
-        val orders = OrderViewModel(OrderTestApi(), 1, 0)
+        val orders = OrderViewModel(OrderTestApi())
         compose.setContent { CafeTheme { AppNavGraph(model, orders) } }
         compose.onNodeWithText("Tạo đơn tại quầy", substring = true).performClick()
         compose.onNodeWithText("Cà phê muối").performClick()

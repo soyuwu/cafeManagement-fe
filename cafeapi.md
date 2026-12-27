@@ -4,17 +4,23 @@ Base URL: `http://localhost:8080`
 
 All JSON requests use `Content-Type: application/json`.
 
-## Temporary identity
+## Session authentication
 
-The application has login/password validation but does not yet issue JWTs. Endpoints that need an actor use this temporary header:
+Login creates a server-side session and returns a `Set-Cookie: JSESSIONID=...; Path=/; HttpOnly; SameSite=Strict` header. Keep this cookie and send it on subsequent requests:
 
 ```http
-X-User-Id: 1
+Cookie: JSESSIONID=<session-id-from-login>
+X-Cafe-Client: android
 ```
 
-The backend loads that user and checks its role. A customer cannot read another customer's order; staff actions require `STAFF` or `ADMIN`; reporting requires `ADMIN`.
+The session ID is opaque; do not send user IDs as credentials. `X-User-Id` is ignored. Sessions expire after 30 minutes of inactivity. All writes require `X-Cafe-Client: android` as a CSRF defense; this header alone never authenticates a request.
 
-`POST /api/auth/login` returns the user profile only. Replace `X-User-Id` with an authenticated principal when JWT or session security is implemented.
+- `GET /api/auth/me`: returns the current UserResponse; 401 for an invalid session or disabled user.
+- `POST /api/auth/logout`: invalidates the session and deletes its cookie (204). Repeated logout is allowed.
+- `POST /api/auth/register`: same fields as create-user below, but always creates CUSTOMER. Returns 201; login separately afterward.
+- Login returns UserResponse with `id`, `fullName`, `role`, etc.; there is no `token` or `userId` field. Each successful login replaces the previous session.
+
+Public reads: `/api/menu`, `/api/menu/**`, `/api/tables/available`. Customer order routes require CUSTOMER. Staff order routes require STAFF or ADMIN. User management, reports, variant management and catalog writes require ADMIN; product availability updates and management-list reads also allow STAFF. Missing session returns 401; insufficient role returns 403.
 
 ## Roles
 
@@ -27,6 +33,8 @@ The backend loads that user and checks its role. A customer cannot read another 
 ## Users
 
 ### Create user
+
+Requires an ADMIN session. Use `/api/auth/register` for public customer registration.
 
 `POST /api/users` — `201 Created`
 
@@ -189,7 +197,7 @@ Only tables with status `AVAILABLE` appear in this list. Creating an order attac
 | PUT | `/api/products/{productId}/variants/{variantId}` | Replace the size, price and active status (`200`) |
 | DELETE | `/api/products/{productId}/variants/{variantId}` | Deactivate the variant and retain order history (`204`) |
 
-POST, PUT and DELETE require the `X-User-Id` header of an active `ADMIN`. For example, send this body to `POST /api/products/10/variants`. The same fields are accepted by PUT. The price must be positive with at most two decimal places. Both operations default `isActive` to `true`.
+POST, PUT and DELETE require an active `ADMIN` session. For example, send this body to `POST /api/products/10/variants`. The same fields are accepted by PUT. The price must be positive with at most two decimal places. Both operations default `isActive` to `true`.
 
 ```json
 {"size": "M", "price": 35000.00}
@@ -207,14 +215,15 @@ Payments require an active `payment_methods` row whose `code` matches the reques
 
 ## Customer orders
 
-All endpoints in this section require an `X-User-Id` for an active `CUSTOMER`.
+All endpoints in this section require an active `CUSTOMER` session.
 
 ### Place an order at a table
 
 `POST /api/orders` — `201 Created`
 
 ```http
-X-User-Id: 12
+Cookie: JSESSIONID=<session-id-from-login>
+X-Cafe-Client: android
 ```
 
 ```json
@@ -250,7 +259,7 @@ The order must belong to the requesting customer.
 
 ## Staff orders
 
-All endpoints in this section require an `X-User-Id` for active `STAFF` or `ADMIN`.
+All endpoints in this section require an active `STAFF` or `ADMIN` session.
 
 ### Create a counter order
 
@@ -322,7 +331,7 @@ The amount must exactly equal `totalAmount`; the order must still be `UNPAID`; a
 
 ## Admin reports
 
-All report endpoints require `X-User-Id` for an active `ADMIN`. Optional date filters use ISO format (`YYYY-MM-DD`) and are inclusive.
+All report endpoints require an active `ADMIN` session. Optional date filters use ISO format (`YYYY-MM-DD`) and are inclusive.
 
 ### Revenue
 

@@ -40,7 +40,7 @@ import com.se114.cafe.ui.theme.CafeRole
 import com.se114.cafe.ui.theme.CafeTheme
 
 @Composable
-fun AppNavGraph(model: StaffOrdersViewModel = viewModel(), orders: OrderViewModel = viewModel(), startDestination: String = "orders") {
+fun AppNavGraph(model: StaffOrdersViewModel = viewModel(), orders: OrderViewModel = viewModel(), startDestination: String = "orders", isAdmin: Boolean = false) {
     val nav = rememberNavController()
     val menu by model.state.collectAsState()
     val draft by model.draft.collectAsState()
@@ -62,11 +62,16 @@ fun AppNavGraph(model: StaffOrdersViewModel = viewModel(), orders: OrderViewMode
                     toggleAvailability = { id, available -> orders.availability(id.toLong(), available) { model.setAvailability(id, it) } },
                     refreshProducts = model::refreshProducts,
                     refreshAvailability = model::refreshAvailability,
-                    openAdmin = { nav.navigate("admin") }
+                    openAdmin = if (isAdmin) ({ nav.navigate("admin") }) else null
                 )
             }
             composable("admin") {
-                CafeTheme(CafeRole.Admin) { AdminScreen() }
+                if (isAdmin) CafeTheme(CafeRole.Admin) {
+                    androidx.compose.foundation.layout.Column {
+                        androidx.compose.material3.TextButton(onClick = { nav.navigate("orders") }) { androidx.compose.material3.Text("Đơn hàng tại quầy") }
+                        AdminScreen()
+                    }
+                }
             }
             composable("counter") {
                 var retry by remember { mutableIntStateOf(0) }

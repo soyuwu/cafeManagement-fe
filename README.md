@@ -114,17 +114,18 @@ Thay `<PORT>` bằng cổng backend thực tế và `<LAN_IP_MAY_TINH>` bằng I
 - Android có thể chặn HTTP không mã hóa tùy cấu hình ứng dụng. Chỉ bật cleartext traffic cho môi trường phát triển khi thật sự cần thiết; không dùng cấu hình này một cách tùy tiện trong production.
 - Không commit mật khẩu, token, API key hoặc thông tin bí mật vào GitHub.
 
-### Chạy thử luồng đơn hàng
+### Authentication and sessions
 
-Backend hiện nhận `X-User-Id` của một tài khoản đang hoạt động. Truyền ID thật của tài khoản theo vai trò khi build. Ví dụ dưới đây dùng ID minh họa:
+Build the same APK for all roles: `./gradlew.bat installDebug`. No actor ID build properties are needed.
 
-```powershell
-.\gradlew.bat installDebug -PcafeStaffId=17
-.\gradlew.bat installDebug -PcafeCustomerId=23
-.\gradlew.bat installDebug -PcafeAdminId=5
-```
-
-Chọn một lệnh theo vai trò. Bản Admin mở Tổng quan và dùng ID của tài khoản `ADMIN` đang hoạt động cho báo cáo và quản lý kích cỡ. Bản Staff mở màn hàng đợi, bản Customer mở thực đơn. Có thể đặt thuộc tính tương ứng trong Gradle user properties để chạy từ Android Studio. Giỏ nháp tồn tại trong RAM đến khi gửi đơn thành công hoặc tiến trình ứng dụng kết thúc.
+- Log in using an existing account's email/password. The server role selects Customer, Staff or Admin screens.
+- Registration creates a Customer. Staff/Admin accounts must already exist or be created by an authenticated Admin.
+- Login calls `POST /api/auth/login`. The response contains `id`, `fullName`, `role`; authentication uses the `JSESSIONID` cookie, not a JSON token.
+- The shared OkHttp client stores the cookie in app-private preferences (excluded from backup/transfer) and sends it to the matching host. On startup, `GET /api/auth/me` validates the session.
+- Requests carry `X-Cafe-Client: android`; the backend requires this non-simple header for writes as a CSRF defense. It is not an authentication credential.
+- Logout calls `POST /api/auth/logout` before clearing local session state/navigation. A network failure remains retryable. A 401 returns to login.
+- Carts live in session-scoped ViewModels: they survive screen navigation/configuration changes, but are cleared on logout, account change or process death.
+- Debug networking targets `http://10.0.2.2:8080/` on the emulator. Use HTTPS and secure cookies in deployment.
 
 ## 8. Những file không cần clone thủ công
 

@@ -32,13 +32,12 @@ internal data class CounterDraft(
     }, note.trim().ifEmpty { null })
 }
 
-private val processCounterDraft = MutableStateFlow(CounterDraft())
 
 class StaffOrdersViewModel internal constructor(
     products: List<MenuProduct>, repository: MenuRepository? = null,
     private val draftStore: MutableStateFlow<CounterDraft> = MutableStateFlow(CounterDraft())
 ) : ViewModel() {
-    constructor() : this(emptyList(), MenuRepository(), processCounterDraft)
+    constructor() : this(emptyList(), MenuRepository())
 
     private val mutableState = MutableStateFlow(MenuData(products,
         products.map { MenuCategory(it.categoryId, it.categoryId) }.distinct()))

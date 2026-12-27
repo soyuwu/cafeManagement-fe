@@ -2,7 +2,6 @@ package com.se114.cafe.feature.order
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.se114.cafe.BuildConfig
 import com.se114.cafe.network.RetrofitClient
 import com.se114.cafe.network.api.OrderApi
 import com.se114.cafe.network.dto.*
@@ -33,21 +32,19 @@ internal fun orderError(error: Exception): String = when (error) {
 }
 
 class OrderViewModel internal constructor(
-    private val api: OrderApi, private val staffId: Long, private val customerId: Long,
+    private val api: OrderApi,
     private val products: ProductRepository = ProductRepository()
 ) : ViewModel() {
-    constructor() : this(RetrofitClient.orderApi, BuildConfig.STAFF_ID, BuildConfig.CUSTOMER_ID)
+    constructor() : this(RetrofitClient.orderApi)
 
     private val mutable = MutableStateFlow(OrderActionState())
     internal val state = mutable.asStateFlow()
 
-    private fun staff(): Long = staffId.also { check(it > 0) { "Cần cấu hình cafeStaffId của nhân viên để sử dụng đơn hàng." } }
-    private fun customer(): Long = customerId.also { check(it > 0) { "Cần cấu hình cafeCustomerId của khách để sử dụng đơn hàng." } }
 
-    internal suspend fun queue() = api.queue(staff())
-    internal suspend fun detail(id: Long) = api.detail(staff(), id)
+    internal suspend fun queue() = api.queue()
+    internal suspend fun detail(id: Long) = api.detail(id)
     internal suspend fun tables() = api.tables()
-    internal suspend fun history() = api.history(customer())
+    internal suspend fun history() = api.history()
 
     internal fun clearError() { mutable.value = mutable.value.copy(error = null) }
     internal fun openedOrder() { mutable.value = mutable.value.copy(createdId = null) }
@@ -72,17 +69,17 @@ class OrderViewModel internal constructor(
     }
 
     internal fun create(body: CreateOrder, atCounter: Boolean, clearDraft: () -> Unit) = submit {
-        val order = if (atCounter) api.counter(staff(), body) else api.checkout(customer(), body)
+        val order = if (atCounter) api.counter(body) else api.checkout(body)
         check(order.id > 0L) { "Phản hồi thiếu mã đơn. Kiểm tra danh sách đơn trước khi gửi lại." }
         clearDraft()
         mutable.value = mutable.value.copy(createdId = order.id)
     }
 
-    internal fun status(id: Long, target: String) = submit { api.status(staff(), id, ChangeStatus(target)) }
+    internal fun status(id: Long, target: String) = submit { api.status(id, ChangeStatus(target)) }
 
     internal fun pay(order: OrderResponse, transfer: Boolean, reference: String) = submit {
         val method = if (transfer) "BANK_TRANSFER" else "CASH"
-        api.pay(staff(), order.id, ConfirmPayment(method, order.totalAmount, reference.trim().ifEmpty { null }))
+        api.pay(order.id, ConfirmPayment(method, order.totalAmount, reference.trim().ifEmpty { null }))
     }
 
     internal fun availability(id: Long, available: Boolean, confirmed: (Boolean) -> Unit) = submit {

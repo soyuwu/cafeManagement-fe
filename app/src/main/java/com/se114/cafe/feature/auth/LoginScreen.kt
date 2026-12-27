@@ -20,7 +20,7 @@ fun LoginScreen(onLogin: (username: String, password: String) -> Unit, onSignUp:
         onSwitch = onSignUp,
         onSubmit = submit
     ) {
-        AuthTextField(username, { username = it }, "Tên đăng nhập", "Nhập tên đăng nhập", Icons.Outlined.Person)
+        AuthTextField(username, { username = it }, "Email", "Nhập email", Icons.Outlined.Mail, androidx.compose.ui.text.input.KeyboardType.Email)
         PasswordTextField(password, { password = it }, submit)
     }
 }

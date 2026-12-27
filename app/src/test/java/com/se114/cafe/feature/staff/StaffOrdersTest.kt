@@ -20,12 +20,13 @@ class StaffOrdersTest {
         assertNull(draft.resolve(null).line)
     }
 
-    @Test fun counterDraft_survivesANewViewModelInTheSameProcess() {
+    @Test fun counterDraft_isNotSharedWithAnotherSessionViewModel() {
         val first = StaffOrdersViewModel()
         val draft = CounterDraft(listOf(DraftItem("8", 4, "Latte", "M", 30000.toBigDecimal(), 2)), 9, "ít đá")
         try {
             first.editDraft(draft)
-            assertEquals(draft, StaffOrdersViewModel().draft.value)
+            assertEquals(CounterDraft(), StaffOrdersViewModel().draft.value)
+            assertEquals(draft, first.draft.value)
         } finally {
             first.editDraft(CounterDraft())
         }

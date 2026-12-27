@@ -57,7 +57,7 @@ internal fun OrdersScreen(
     toggleAvailability: (String, Boolean) -> Unit,
     refreshProducts: suspend () -> Unit,
     refreshAvailability: suspend () -> Unit,
-    openAdmin: () -> Unit
+    openAdmin: (() -> Unit)?
 ) {
     var stage by rememberSaveable { mutableStateOf(Stage.PENDING) }
     var inventory by rememberSaveable { mutableStateOf(false) }
@@ -72,7 +72,7 @@ internal fun OrdersScreen(
                 title = "Đơn hàng",
                 subtitle = "Nhân viên",
                 trailing = {
-                    TextButton(onClick = openAdmin) { Text("Admin", color = colors.onPrimary) }
+                    if (openAdmin != null) TextButton(onClick = openAdmin) { Text("Admin", color = colors.onPrimary) }
                     OutlinedButton(
                         onClick = { inventory = true },
                         modifier = Modifier.padding(end = 12.dp),

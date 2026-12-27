@@ -54,13 +54,12 @@ internal data class CustomerState(
     val total = rows.sumOf { it.amount }
 }
 
-private val processCart = MutableStateFlow(CustomerState())
 
 class CustomerViewModel private constructor(
     private val mutableState: MutableStateFlow<CustomerState>, repository: MenuRepository?
 ) : ViewModel() {
     internal constructor(initial: CustomerState, repository: MenuRepository?) : this(MutableStateFlow(initial), repository)
-    constructor() : this(processCart, MenuRepository())
+    constructor() : this(MutableStateFlow(CustomerState()), MenuRepository())
 
     private val feed = repository?.let(::MenuFeed)
     internal val state = mutableState.asStateFlow()

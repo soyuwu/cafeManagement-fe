@@ -12,14 +12,16 @@ class CustomerViewModelTest {
     private val product = MenuProduct("7", "Latte", "1", listOf(small, large))
     private val menu = MenuData(listOf(product))
 
-    @Test fun customerDraft_survivesANewViewModelInTheSameProcess() {
+    @Test fun customerDraft_isNotSharedWithAnotherSessionViewModel() {
         val first = CustomerViewModel()
         try {
             first.selectTable(3)
             first.setNote("ít đá")
             val reopened = CustomerViewModel()
-            assertEquals(3L, reopened.state.value.tableId)
-            assertEquals("ít đá", reopened.state.value.note)
+            assertNull(reopened.state.value.tableId)
+            assertEquals("", reopened.state.value.note)
+            assertEquals(3L, first.state.value.tableId)
+            assertEquals("ít đá", first.state.value.note)
         } finally {
             first.clearCart()
         }

@@ -8,11 +8,11 @@ internal class OrderTestApi : OrderApi {
     private var order: OrderResponse? = null
 
     override suspend fun tables() = listOf(OrderTable(3, "Bàn A"))
-    override suspend fun queue(actor: Long) = listOfNotNull(order)
-    override suspend fun detail(actor: Long, id: Long) = checkNotNull(order).also { check(it.id == id) }
-    override suspend fun history(actor: Long) = listOfNotNull(order)
-    override suspend fun counter(actor: Long, body: CreateOrder) = save(body, "STAFF")
-    override suspend fun checkout(actor: Long, body: CreateOrder) = save(body, "CUSTOMER_APP")
+    override suspend fun queue() = listOfNotNull(order)
+    override suspend fun detail(id: Long) = checkNotNull(order).also { check(it.id == id) }
+    override suspend fun history() = listOfNotNull(order)
+    override suspend fun counter(body: CreateOrder) = save(body, "STAFF")
+    override suspend fun checkout(body: CreateOrder) = save(body, "CUSTOMER_APP")
 
     private fun save(body: CreateOrder, source: String): OrderResponse {
         check(body.items.isNotEmpty())
@@ -24,11 +24,11 @@ internal class OrderTestApi : OrderApi {
             .also { order = it }
     }
 
-    override suspend fun status(actor: Long, id: Long, body: ChangeStatus) =
-        detail(actor, id).copy(orderStatus = body.status).also { order = it }
+    override suspend fun status(id: Long, body: ChangeStatus) =
+        detail(id).copy(orderStatus = body.status).also { order = it }
 
-    override suspend fun pay(actor: Long, id: Long, body: ConfirmPayment): PaymentResponse {
-        val unpaid = detail(actor, id)
+    override suspend fun pay(id: Long, body: ConfirmPayment): PaymentResponse {
+        val unpaid = detail(id)
         check(body.amount == unpaid.totalAmount && unpaid.paymentStatus == "UNPAID")
         order = unpaid.copy(paymentStatus = "PAID")
         return PaymentResponse(77, "SUCCESS")

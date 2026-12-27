@@ -62,7 +62,7 @@ class AdminViewModelTest {
     }.build()
     private val retrofit = Retrofit.Builder().baseUrl("http://localhost/").client(http)
         .addConverterFactory(GsonConverterFactory.create()).build()
-    private val model = AdminViewModel(retrofit.create(AdminApi::class.java), 17,
+    private val model = AdminViewModel(retrofit.create(AdminApi::class.java),
         ProductRepository(retrofit.create(ProductApi::class.java)), CategoryRepository(retrofit.create(CategoryApi::class.java)))
 
     @Before fun setup() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -76,7 +76,7 @@ class AdminViewModelTest {
         val ranking = requests.single { it.url.encodedPath.endsWith("top-products") }
         assertEquals("2026-12-27", ranking.url.queryParameter("from"))
         assertEquals("2027-01-02", ranking.url.queryParameter("to"))
-        assertTrue(requests.all { it.header("X-User-Id") == "17" })
+        assertTrue(requests.all { it.header("X-User-Id") == null })
         val daily = requests.filter { it.url.encodedPath.endsWith("revenue") }
         assertEquals(14, daily.size)
         assertTrue(daily.all { it.url.queryParameter("from") == it.url.queryParameter("to") })
@@ -119,7 +119,7 @@ class AdminViewModelTest {
         assertEquals(4L, requests.last().json()["categoryId"].asLong)
     }
 
-    @Test fun variants_useServerIdsDecimalPriceAndAdminHeader() = runBlocking {
+    @Test fun variants_useServerIdsDecimalPriceWithoutActorHeader() = runBlocking {
         val body = VariantRequest("L", "12345.67".toBigDecimal(), true)
         model.saveVariant(24, null, body) {}
         assertNull(finished().error)
@@ -129,7 +129,7 @@ class AdminViewModelTest {
         assertNull(finished().error)
         assertEquals(listOf("POST /api/products/24/variants", "PUT /api/products/24/variants/7",
             "DELETE /api/products/24/variants/7"), requests.map { "${it.method} ${it.url.encodedPath}" })
-        assertTrue(requests.all { it.header("X-User-Id") == "17" })
+        assertTrue(requests.all { it.header("X-User-Id") == null })
         assertEquals(body.price, requests.first().json()["price"].asBigDecimal)
     }
 

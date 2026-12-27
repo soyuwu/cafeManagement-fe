@@ -20,22 +20,22 @@ internal interface AdminApi {
     suspend fun createStaff(@Body body: CreateStaff): StaffAccount
 
     @POST("api/products/{id}/variants")
-    suspend fun addVariant(@Header("X-User-Id") admin: Long, @Path("id") id: Long,
+    suspend fun addVariant(@Path("id") id: Long,
                            @Body body: VariantRequest): ProductVariantResponse
 
     @PUT("api/products/{id}/variants/{variant}")
-    suspend fun editVariant(@Header("X-User-Id") admin: Long, @Path("id") id: Long,
+    suspend fun editVariant(@Path("id") id: Long,
                             @Path("variant") variant: Long, @Body body: VariantRequest): ProductVariantResponse
 
     @DELETE("api/products/{id}/variants/{variant}")
-    suspend fun deactivateVariant(@Header("X-User-Id") admin: Long, @Path("id") id: Long,
+    suspend fun deactivateVariant(@Path("id") id: Long,
                                  @Path("variant") variant: Long)
 
     @GET("api/admin/reports/revenue")
-    suspend fun revenue(@Header("X-User-Id") admin: Long, @Query("from") from: String,
+    suspend fun revenue(@Query("from") from: String,
                         @Query("to") to: String): RevenueResponse
 
     @GET("api/admin/reports/top-products")
-    suspend fun ranking(@Header("X-User-Id") admin: Long, @Query("from") from: String,
+    suspend fun ranking(@Query("from") from: String,
                         @Query("to") to: String): List<RankedProduct>
 }

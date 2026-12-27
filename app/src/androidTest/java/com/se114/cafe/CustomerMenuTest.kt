@@ -29,7 +29,7 @@ class CustomerMenuTest {
         val menu = MenuData(listOf(MenuProduct("7", "Latte", "1", listOf(size), minPrice = size.price),
             MenuProduct("8", "Mocha", "1", listOf(size))), listOf(MenuCategory("1", "Cà phê")))
         val model = CustomerViewModel(CustomerState(menu), null)
-        val orders = OrderViewModel(OrderTestApi(), 0, 2)
+        val orders = OrderViewModel(OrderTestApi())
         compose.setContent { AppNavGraphCustomer(model, orders) }
         compose.onNodeWithText("Tìm món").performTextInput("Lat")
         compose.onNodeWithText("Mocha").assertDoesNotExist()

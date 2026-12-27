@@ -16,12 +16,6 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        val staffId = providers.gradleProperty("cafeStaffId").orNull?.toLong() ?: 0L
-        val customerId = providers.gradleProperty("cafeCustomerId").orNull?.toLong() ?: 0L
-        val adminId = providers.gradleProperty("cafeAdminId").orNull?.toLong() ?: 0L
-        buildConfigField("long", "ADMIN_ID", "${adminId}L")
-        buildConfigField("long", "STAFF_ID", "${staffId}L")
-        buildConfigField("long", "CUSTOMER_ID", "${customerId}L")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -2,7 +2,6 @@ package com.se114.cafe.feature.admin
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.se114.cafe.BuildConfig
 import com.se114.cafe.network.RetrofitClient
 import com.se114.cafe.network.api.*
 import com.se114.cafe.network.dto.*
@@ -52,19 +51,14 @@ internal fun adminError(e: Exception): String = when (e) {
 
 internal class AdminViewModel(
     private val api: AdminApi,
-    private val adminId: Long,
     private val products: ProductRepository,
     private val categories: CategoryRepository
 ) : ViewModel() {
     constructor() : this(RetrofitClient.retrofit.create(AdminApi::class.java),
-        BuildConfig.ADMIN_ID.takeIf { it > 0 } ?: BuildConfig.STAFF_ID, ProductRepository(), CategoryRepository())
+        ProductRepository(), CategoryRepository())
 
     private val mutableWrite = MutableStateFlow(AdminWriteState())
     val write = mutableWrite.asStateFlow()
-
-    private fun admin() = adminId.also {
-        check(it > 0) { "Cần cấu hình cafeAdminId của tài khoản quản trị." }
-    }
 
     suspend fun catalog(): Catalog = coroutineScope {
         val groups = async { categories.getCategories() }
@@ -74,15 +68,14 @@ internal class AdminViewModel(
     suspend fun employees() = api.users().filter { it.role == "STAFF" }
 
     suspend fun report(days: Int, rankingDays: Int = days, end: LocalDate = LocalDate.now()): AdminReport = coroutineScope {
-        val actor = admin()
         val ranked = async {
-            api.ranking(actor, end.minusDays(rankingDays - 1L).toString(), end.toString())
+            api.ranking(end.minusDays(rankingDays - 1L).toString(), end.toString())
                 .sortedByDescending { it.quantity }
         }
         // The backend returns one total per inclusive range. Request each day for the chart.
         val daily = (days - 1 downTo 0).map { offset ->
             val date = end.minusDays(offset.toLong())
-            DayRevenue(date, api.revenue(actor, date.toString(), date.toString()).revenue)
+            DayRevenue(date, api.revenue(date.toString(), date.toString()).revenue)
         }
         AdminReport(daily, ranked.await())
     }
@@ -127,13 +120,13 @@ internal class AdminViewModel(
     }
 
     fun saveVariant(productId: Long, variantId: Long?, request: VariantRequest, saved: () -> Unit) = submit {
-        if (variantId == null) api.addVariant(admin(), productId, request)
-        else api.editVariant(admin(), productId, variantId, request)
+        if (variantId == null) api.addVariant(productId, request)
+        else api.editVariant(productId, variantId, request)
         saved()
     }
 
     fun removeVariant(productId: Long, variantId: Long, saved: () -> Unit) = submit {
-        api.deactivateVariant(admin(), productId, variantId)
+        api.deactivateVariant(productId, variantId)
         saved()
     }
 
