@@ -8,7 +8,10 @@ internal class OrderTestApi : OrderApi {
     private var order: OrderResponse? = null
 
     override suspend fun tables() = listOf(OrderTable(3, "Bàn A"))
-    override suspend fun queue() = listOfNotNull(order)
+    override suspend fun queue() = listOfNotNull(order).filter {
+        it.orderStatus in setOf("PENDING", "PREPARING", "READY") ||
+            (it.orderStatus == "SERVED" && it.paymentStatus == "UNPAID")
+    }
     override suspend fun detail(id: Long) = checkNotNull(order).also { check(it.id == id) }
     override suspend fun history() = listOfNotNull(order)
     override suspend fun counter(body: CreateOrder) = save(body, "STAFF")

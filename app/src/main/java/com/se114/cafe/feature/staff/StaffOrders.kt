@@ -21,6 +21,20 @@ internal enum class Stage(val tab: String, val label: String, val next: String?,
 }
 
 internal val OrderResponse.stage get() = Stage.valueOf(orderStatus)
+internal val OrderResponse.canCollect get() = paymentStatus == "UNPAID" && stage != Stage.CANCELLED
+internal val OrderResponse.canCancel get() = stage == Stage.PENDING && paymentStatus == "UNPAID"
+
+internal enum class StaffOrderTab(val label: String) {
+    NEW("Mới"), PREPARING("Pha chế"), READY("Sẵn sàng"), PAYMENT("Chờ thanh toán");
+
+    fun includes(order: OrderResponse): Boolean = when (this) {
+        NEW -> order.stage == Stage.PENDING
+        PREPARING -> order.stage == Stage.PREPARING
+        READY -> order.stage == Stage.READY
+        PAYMENT -> order.canCollect
+    }
+}
+
 internal val OrderResponse.location get() = tableId?.let { "Bàn #$it" } ?: "Mang đi"
 internal fun LocalDateTime.clock(): String = format(DateTimeFormatter.ofPattern("HH:mm"))
 

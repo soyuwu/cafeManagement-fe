@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -59,12 +60,11 @@ internal fun OrdersScreen(
     refreshAvailability: suspend () -> Unit,
     openAdmin: (() -> Unit)?
 ) {
-    var stage by rememberSaveable { mutableStateOf(Stage.PENDING) }
+    var tab by rememberSaveable { mutableStateOf(StaffOrderTab.NEW) }
     var inventory by rememberSaveable { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val allOrders = queue.data.orEmpty()
-    val orders = allOrders.filter { it.stage == stage }
-    val stages = Stage.entries.filter { it.next != null }
+    val orders = allOrders.filter(tab::includes)
 
     Scaffold(
         topBar = {
@@ -81,14 +81,15 @@ internal fun OrdersScreen(
                     ) { Text("Hết món", color = colors.onPrimary) }
                 },
                 bottomContent = {
-                    CafeSegmentedRow(
-                        options = stages,
-                        selected = stage,
-                        label = { "${it.tab} · ${allOrders.count { o -> o.stage == it }}" },
-                        onSelect = { stage = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        onDarkContainer = true
-                    )
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                        CafeSegmentedRow(
+                            options = StaffOrderTab.entries,
+                            selected = tab,
+                            label = { "${it.label} · ${allOrders.count(it::includes)}" },
+                            onSelect = { tab = it },
+                            onDarkContainer = true
+                        )
+                    }
                 }
             )
         },
@@ -147,7 +148,12 @@ internal fun OrdersScreen(
                             Spacer(Modifier.weight(1f))
                             Text(dong(order.totalAmount), style = MaterialTheme.typography.titleMedium)
                         }
-                        stage.next?.let { target -> OrderAction(stage.action, { advance(order.id, target) }) }
+                        if (tab == StaffOrderTab.PAYMENT) {
+                            Text(order.stage.label, style = MaterialTheme.typography.bodyMedium)
+                            OrderAction("Thu tiền", { open(order.id) })
+                        } else {
+                            order.stage.next?.let { target -> OrderAction(order.stage.action, { advance(order.id, target) }) }
+                        }
                     }
                 }
             }

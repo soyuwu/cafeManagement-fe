@@ -18,6 +18,32 @@ import org.junit.Test
 class StaffMenuTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun servedOrderCanBeReopenedAndPaidFromPaymentTab() {
+        if (android.os.Build.VERSION.SDK_INT >= 37) {
+            val instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            instrumentation.uiAutomation.grantRuntimePermission(instrumentation.targetContext.packageName,
+                android.Manifest.permission.ACCESS_LOCAL_NETWORK)
+        }
+        val api = OrderTestApi()
+        kotlinx.coroutines.runBlocking {
+            val order = api.counter(com.se114.cafe.network.dto.CreateOrder(3,
+                listOf(com.se114.cafe.network.dto.OrderItemRequest(11, 2, 1)), null))
+            api.status(order.id, com.se114.cafe.network.dto.ChangeStatus("SERVED"))
+        }
+        val model = StaffOrdersViewModel(emptyList())
+        val orders = OrderViewModel(api)
+        compose.setContent { CafeTheme { AppNavGraph(model, orders) } }
+        compose.onNodeWithText("Chờ thanh toán", substring = true).performScrollTo().performClick()
+        compose.onNodeWithText("CF-123").assertIsDisplayed()
+        compose.onNodeWithText("Thu tiền").performClick()
+        compose.onNodeWithText("Huỷ đơn").assertDoesNotExist()
+        compose.onNodeWithText("Xác nhận đã thu 35.000đ").performScrollTo().performClick()
+        compose.onNodeWithText("Đã thanh toán").assertExists()
+        compose.onNodeWithContentDescription("Quay lại").performClick()
+        compose.onNodeWithText("Chờ thanh toán", substring = true).performScrollTo().performClick()
+        compose.onNodeWithText("CF-123").assertDoesNotExist()
+    }
+
     @Test fun counterOrder_repairsRemovedSizeAndShowsUpdatedTotal() {
         val medium = ProductVariantResponse(4, "M", 30000.toBigDecimal(), true)
         val large = ProductVariantResponse(5, "L", 40000.toBigDecimal(), true)

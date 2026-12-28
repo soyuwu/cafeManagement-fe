@@ -6,6 +6,30 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StaffOrdersTest {
+    private fun order(status: String, payment: String) = com.se114.cafe.network.dto.OrderResponse(
+        1, "CF-000001", "STAFF", 3, status, payment, 35000.toBigDecimal(),
+        0.toBigDecimal(), null, "2026-01-01T09:00:00", emptyList()
+    )
+
+    @Test fun paymentTabIncludesUnpaidServedOrdersButExcludesPaidAndCancelledOrders() {
+        val unpaid = listOf("PENDING", "PREPARING", "READY", "SERVED").map { order(it, "UNPAID") }
+        assertTrue(unpaid.all(StaffOrderTab.PAYMENT::includes))
+        assertFalse(StaffOrderTab.PAYMENT.includes(order("CANCELLED", "UNPAID")))
+        assertFalse(StaffOrderTab.PAYMENT.includes(order("SERVED", "PAID")))
+        assertTrue(StaffOrderTab.NEW.includes(order("PENDING", "PAID")))
+        assertFalse(StaffOrderTab.READY.includes(order("SERVED", "UNPAID")))
+    }
+
+    @Test fun cancelAndCollectActionsRespectPaymentAndOrderStatus() {
+        assertTrue(order("PENDING", "UNPAID").canCancel)
+        assertFalse(order("PENDING", "PAID").canCancel)
+        assertFalse(order("PENDING", "REFUNDED").canCancel)
+        assertFalse(order("PREPARING", "UNPAID").canCancel)
+        assertFalse(order("CANCELLED", "UNPAID").canCollect)
+        assertFalse(order("SERVED", "PAID").canCollect)
+        assertTrue(order("SERVED", "UNPAID").canCollect)
+    }
+
     private val product = MenuProduct("coffee", "Coffee", "Coffee", listOf(ProductVariantResponse(2, "M", 35000.toBigDecimal(), true)))
 
     @Test fun draft_retainsUnavailableSelectionsAndUsesUpdatedPrices() {

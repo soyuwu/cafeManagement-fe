@@ -90,7 +90,7 @@ internal fun OrderDetailScreen(
             if (order.stage.next != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OrderAction(order.stage.action, advance, Modifier.weight(1.6f))
-                    if (order.stage == Stage.PENDING) {
+                    if (order.canCancel) {
                         OutlinedButton(
                             onClick = { confirm = true },
                             modifier = Modifier.weight(1f),
@@ -107,7 +107,7 @@ internal fun OrderDetailScreen(
                     Text("Thanh toán", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     PaymentTag(order.paymentStatus)
                 }
-                if (order.paymentStatus == "UNPAID" && order.stage != Stage.CANCELLED) {
+                if (order.canCollect) {
                     CafeSegmentedRow(
                         options = listOf(false, true),
                         selected = transfer,
@@ -133,7 +133,7 @@ internal fun OrderDetailScreen(
             }
         }
     }
-    if (confirm) AlertDialog(
+    if (confirm && order.canCancel) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text("Huỷ đơn?") },
         text = { Text("Xác nhận hủy đơn ${order.orderCode}?") },

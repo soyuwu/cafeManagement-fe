@@ -186,7 +186,7 @@ Creating a table returns its initial `AVAILABLE` status. Both list endpoints ret
 
 `GET /api/tables/available`
 
-Only tables with status `AVAILABLE` appear in this list. Creating an order attached to a table changes its status to `OCCUPIED`. Serving or cancelling that order returns the table to `AVAILABLE`.
+Only tables with status `AVAILABLE` appear in this list. Creating an order attached to a table changes its status to `OCCUPIED`. The table returns to `AVAILABLE` only after both serving and payment, or after cancelling an unpaid order. If legacy data contains other outstanding orders for the same table, it stays occupied until all are closed. Migration V3 reconciles existing table states with this rule.
 
 ## Product variants and payment methods
 
@@ -286,7 +286,7 @@ All endpoints in this section require an active `STAFF` or `ADMIN` session.
 
 `GET /api/staff/orders`
 
-Returns `PENDING`, `PREPARING`, and `READY` orders, oldest first.
+Returns `PENDING`, `PREPARING`, and `READY` orders plus `SERVED` orders whose payment status is `UNPAID`, oldest first (ID breaks time ties). Paid served orders and cancelled orders are excluded. The staff payment tab filters this list to unpaid, non-cancelled orders.
 
 ### View any order detail
 
@@ -309,7 +309,7 @@ PENDING -> PREPARING -> READY -> SERVED
 PENDING -> CANCELLED
 ```
 
-Every successful transition creates an `order_status_histories` record. On `SERVED` or `CANCELLED`, the order table becomes available.
+Every successful transition creates an `order_status_histories` record. A paid order cannot be cancelled (409). Serving alone does not release an unpaid table: release requires SERVED + PAID, or cancellation while UNPAID.
 
 ### Confirm payment
 
@@ -369,3 +369,12 @@ The application uses Spring error responses. Typical status codes are:
 | `403` | Wrong role or customer attempting to access another customer's order |
 | `404` | Referenced user, order, product, variant, table, or category does not exist |
 | `409` | Duplicate category/table, unavailable table/product, duplicate payment, or illegal status transition |
+
+
+### Checkout invariants
+
+- Recording payment for a CANCELLED order returns 409 without inserting a payment.
+- Cancelling an order with payment status other than UNPAID returns 409. Refunds are not implemented.
+- Paying before service keeps the table occupied; service after payment releases it. Paying after service releases it immediately, unless another outstanding order occupies the table.
+- New order codes use the database ID, formatted as `CF-000001` (six digits minimum), rather than a timestamp. Existing order codes are retained.
+- Concurrent updates and idempotency are not addressed by this change.
