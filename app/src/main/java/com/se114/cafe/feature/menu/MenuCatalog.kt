@@ -6,11 +6,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +24,7 @@ import com.se114.cafe.network.dto.ProductVariantResponse
 import com.se114.cafe.ui.components.CafeCard
 import com.se114.cafe.ui.components.CafeFilterChip
 import com.se114.cafe.ui.components.CafeStatusTone
+import com.se114.cafe.ui.components.ProductImage
 import com.se114.cafe.ui.components.StatusBadge
 import java.math.BigDecimal
 import java.text.NumberFormat
@@ -37,7 +38,8 @@ data class MenuProduct(
     val categoryId: String,
     val variants: List<ProductVariantResponse>,
     val available: Boolean = true,
-    val minPrice: BigDecimal? = null
+    val minPrice: BigDecimal? = null,
+    val imageUrl: String? = null
 )
 
 fun dong(value: BigDecimal): String = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN")).format(value) + "đ"
@@ -75,11 +77,9 @@ fun MenuCatalog(
         if (categories.isNotEmpty() && visible.isEmpty()) {
             Text("Chưa có món trong danh mục này", Modifier.padding(horizontal = 16.dp))
         }
-        LazyVerticalGrid(
-            GridCells.Fixed(2),
+        LazyColumn(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(visible, key = { it.id }) { product ->
                 MenuProductCard(product, quantities[product.id] ?: 0, { onProductClick(product) })
@@ -92,7 +92,7 @@ fun MenuCatalog(
 fun MenuProductCard(product: MenuProduct, quantity: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     CafeCard(
-        modifier = modifier.heightIn(min = 76.dp),
+        modifier = modifier.fillMaxWidth(),
         enabled = product.variants.isNotEmpty(),
         containerColor = if (product.available) colors.surface else colors.surfaceVariant,
         border = BorderStroke(1.dp, if (quantity > 0) colors.secondary else colors.outline),
@@ -100,22 +100,31 @@ fun MenuProductCard(product: MenuProduct, quantity: Int, onClick: () -> Unit, mo
         verticalSpacing = 4.dp,
         onClick = onClick
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(product.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            if (quantity > 0) Surface(
-                shape = CircleShape,
-                color = colors.secondary,
-                contentColor = colors.onSecondary
-            ) {
-                Text(
-                    quantity.toString(),
-                    Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                    style = MaterialTheme.typography.labelMedium
-                )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            ProductImage(imageUrl = product.imageUrl, modifier = Modifier.size(88.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(product.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    if (quantity > 0) Surface(
+                        shape = CircleShape,
+                        color = colors.secondary,
+                        contentColor = colors.onSecondary
+                    ) {
+                        Text(
+                            quantity.toString(),
+                            Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+                product.minPrice?.let { Text("Từ " + dong(it), style = MaterialTheme.typography.bodyMedium) }
+                if (!product.available) StatusBadge("Tạm hết", CafeStatusTone.Warning)
+                if (product.variants.isEmpty()) Text("Chưa có kích cỡ", style = MaterialTheme.typography.bodySmall)
             }
         }
-        product.minPrice?.let { Text("Từ " + dong(it), style = MaterialTheme.typography.bodyMedium) }
-        if (!product.available) StatusBadge("Tạm hết", CafeStatusTone.Warning)
-        if (product.variants.isEmpty()) Text("Chưa có kích cỡ", style = MaterialTheme.typography.bodySmall)
     }
 }

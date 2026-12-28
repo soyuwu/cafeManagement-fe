@@ -21,7 +21,7 @@ internal class MenuFeed(private val repository: MenuRepository) {
             val id = product.id ?: return@mapNotNull null
             val category = product.categoryId?.toString()?.takeIf { it in categoryIds } ?: "other"
             MenuProduct(id.toString(), product.name, category, product.variants.orEmpty().filter { it.isActive },
-                product.isAvailable, product.minPrice)
+                product.isAvailable, product.minPrice, imageUrl = product.imageUrl)
         }
         val tabs = if (products.any { it.categoryId == "other" }) categories + MenuCategory("other", "Khác") else categories
         initialized = true

@@ -47,9 +47,11 @@ class CatalogRepositoryTest {
     @Test fun counterMenu_revalidatesEachUrlAndReloadsChangedProductIds() = runBlocking {
         val tags = mutableListOf<String?>()
         val paths = mutableListOf<String>()
-        val snapshot = """{"categories":[$category],"products":[$product]}"""
+        val productWithImage = product.replace("\"name\":\"Latte\"", "\"name\":\"Latte\",\"imageUrl\":\"https://example.com/latte.jpg\"")
+        val snapshot = """{"categories":[$category],"products":[$productWithImage]}"""
         val updated = snapshot.replace("Latte", "Latte mới")
             .replace("\"id\":7", "\"id\":8")
+            .replace("latte.jpg", "latte-new.jpg")
         val responses = listOf(
             Triple(200, "menu1", snapshot),
             Triple(200, "stock1", """[{"productId":7,"isAvailable":true}]"""),
@@ -72,16 +74,19 @@ class CatalogRepositoryTest {
         val model = StaffOrdersViewModel(emptyList(), MenuRepository(api))
         model.refreshProducts()
         assertFalse(model.state.value.products.single().available)
+        assertEquals("https://example.com/latte.jpg", model.state.value.products.single().imageUrl)
         assertEquals("3", model.state.value.categories.single().id)
         repeat(2) {
             model.refreshAvailability()
             assertTrue(model.state.value.products.single().available)
+            assertEquals("https://example.com/latte.jpg", model.state.value.products.single().imageUrl)
         }
         model.refreshProducts()
         assertTrue(model.state.value.products.single().available)
         model.refreshAvailability()
         model.refreshProducts()
         assertEquals("Latte mới", model.state.value.products.single().name)
+        assertEquals("https://example.com/latte-new.jpg", model.state.value.products.single().imageUrl)
         assertEquals(listOf(null, null, "stock1", "menu1", "stock1", "menu1", "menu2"), tags)
         assertEquals(listOf("/api/menu", "/api/menu/availability", "/api/menu/availability",
             "/api/menu", "/api/menu/availability", "/api/menu", "/api/menu"), paths)
