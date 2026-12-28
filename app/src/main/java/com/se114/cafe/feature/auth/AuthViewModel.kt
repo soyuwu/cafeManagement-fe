@@ -11,14 +11,16 @@ import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
 
-data class AuthUiState(val restoring: Boolean = true, val busy: Boolean = false, val error: String? = null, val registered: Boolean = false)
+data class AuthUiState(val restoring: Boolean = true, val busy: Boolean = false, val error: String? = null, val registered: Boolean = false, val restoreFailed: Boolean = false)
 
 class AuthViewModel(private val repository: AuthRepository = AuthRepository()) : ViewModel() {
     private val mutable = MutableStateFlow(AuthUiState())
     val state = mutable.asStateFlow()
     val user = repository.session.user
 
-    init { submit { repository.restore() } }
+    init { restore() }
+
+    fun restore() = submit(restoring = true) { repository.restore() }
 
     fun dismiss() { mutable.value = mutable.value.copy(error = null, registered = false) }
     fun login(email: String, password: String) = submit {
@@ -32,13 +34,17 @@ class AuthViewModel(private val repository: AuthRepository = AuthRepository()) :
     }
     fun logout() = submit { repository.logout() }
 
-    private fun submit(action: suspend () -> Unit) {
+    private fun submit(restoring: Boolean = false, action: suspend () -> Unit) {
         if (state.value.busy) return
-        mutable.value = state.value.copy(busy = true, error = null, registered = false)
+        mutable.value = state.value.copy(busy = true, restoring = restoring, restoreFailed = false, error = null, registered = false)
         viewModelScope.launch {
             try { action() }
             catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
+                if (restoring) {
+                    mutable.value = state.value.copy(restoreFailed = true)
+                    return@launch
+                }
                 val message = when (error) {
                     is HttpException -> when (error.code()) {
                         401 -> "Email hoặc mật khẩu không đúng, hoặc phiên đã hết hạn."

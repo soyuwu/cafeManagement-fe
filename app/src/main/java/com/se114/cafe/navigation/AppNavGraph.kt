@@ -26,7 +26,7 @@ import com.se114.cafe.feature.customer.activeCard
 import com.se114.cafe.feature.customer.pastCard
 import com.se114.cafe.feature.menu.rememberMenuSync
 import com.se114.cafe.feature.order.OrderFeedback
-import com.se114.cafe.feature.order.OrderReadStatus
+import com.se114.cafe.ui.components.CafeLoadFeedback
 import com.se114.cafe.feature.order.OrderViewModel
 import com.se114.cafe.feature.order.rememberOrderRead
 import com.se114.cafe.feature.staff.CounterDraft
@@ -92,7 +92,8 @@ fun AppNavGraph(model: StaffOrdersViewModel = viewModel(), orders: OrderViewMode
                     tables = tables.data.orEmpty(),
                     update = model::editDraft,
                     revision = action.revision,
-                    readStatus = { OrderReadStatus(tables) { retry++ } }
+                    tableStatus = tables.status,
+                    retryTables = { retry++ }
                 ) {
                     orders.create(draft.request(), atCounter = true) { model.editDraft(CounterDraft()) }
                 }
@@ -103,17 +104,17 @@ fun AppNavGraph(model: StaffOrdersViewModel = viewModel(), orders: OrderViewMode
                 val detail = rememberOrderRead(id to retry, action.revision) { orders.detail(id) }
                 val order = detail.data
                 if (order == null) {
-                    Scaffold(topBar = { StaffHeader("Chi tiết đơn", { nav.popBackStack() }) }) { padding ->
-                        androidx.compose.foundation.layout.Box(Modifier.padding(padding)) {
-                            OrderReadStatus(detail) { retry++ }
-                        }
-                    }
+                    Scaffold(
+                        topBar = { StaffHeader("Chi tiết đơn", { nav.popBackStack() }) },
+                        snackbarHost = { CafeLoadFeedback(detail.status) { retry++ } }
+                    ) { padding -> androidx.compose.foundation.layout.Spacer(Modifier.padding(padding)) }
                 } else {
                     OrderDetailScreen(
                         order = order,
                         back = { nav.popBackStack() },
                         advance = { order.stage.next?.let { orders.status(id, it) } },
                         cancel = { orders.status(id, "CANCELLED") },
+                        readStatus = { CafeLoadFeedback(detail.status) { retry++ } },
                         collect = { transfer, ref -> orders.pay(order, transfer, ref) }
                     )
                 }
@@ -159,7 +160,8 @@ fun AppNavGraphCustomer(model: CustomerViewModel = viewModel(), orders: OrderVie
                     selectTable = model::selectTable,
                     submit = { state.request()?.let { orders.create(it, atCounter = false, model::clearCart) } },
                     onBack = { nav.popBackStack() },
-                    readStatus = { OrderReadStatus(tables) { retry++ } }
+                    tableStatus = tables.status,
+                    retryTables = { retry++ }
                 )
             }
             composable(CustomerOrders) {
@@ -171,7 +173,7 @@ fun AppNavGraphCustomer(model: CustomerViewModel = viewModel(), orders: OrderVie
                     pastOrders = past.map { it.pastCard() },
                     onBackClick = { nav.popBackStack() },
                     loaded = history.data != null,
-                    readStatus = { OrderReadStatus(history) { retry++ } }
+                    readStatus = { CafeLoadFeedback(history.status) { retry++ } }
                 )
             }
         }

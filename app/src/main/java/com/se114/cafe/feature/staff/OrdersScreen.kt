@@ -37,11 +37,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.se114.cafe.feature.menu.MenuData
-import com.se114.cafe.feature.menu.MenuSyncStatus
+import com.se114.cafe.ui.components.CafeLoadFeedback
 import com.se114.cafe.feature.menu.dong
 import com.se114.cafe.feature.menu.rememberMenuSync
 import com.se114.cafe.feature.order.OrderRead
-import com.se114.cafe.feature.order.OrderReadStatus
 import com.se114.cafe.network.dto.OrderResponse
 import com.se114.cafe.ui.components.CafeBottomSheet
 import com.se114.cafe.ui.components.StatusBadge
@@ -68,6 +67,7 @@ internal fun OrdersScreen(
     val orders = allOrders.filter(tab::includes)
 
     Scaffold(
+        snackbarHost = { CafeLoadFeedback(queue.status, retry) },
         topBar = {
             StaffHeader(
                 title = "Đơn hàng",
@@ -108,7 +108,6 @@ internal fun OrdersScreen(
                 .padding(padding)
         ) {
             StaffQueueNavigation(tab, queue.data) { tab = it }
-            OrderReadStatus(queue, retry)
             LazyColumn(
                 Modifier.weight(1f),
                 contentPadding = PaddingValues(16.dp),
@@ -185,7 +184,7 @@ internal fun OrdersScreen(
             title = "Tình trạng món"
         ) {
             val sync = rememberMenuSync(refreshProducts, refreshAvailability)
-            MenuSyncStatus(sync)
+            CafeLoadFeedback(sync.status, sync.retry)
             Column(
                 Modifier
                     .fillMaxWidth()

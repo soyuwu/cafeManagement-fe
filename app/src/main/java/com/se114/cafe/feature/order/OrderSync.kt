@@ -1,14 +1,7 @@
 package com.se114.cafe.feature.order
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -18,18 +11,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.se114.cafe.network.dto.OrderTable
+import com.se114.cafe.ui.components.CafeLoadingIndicator
+import com.se114.cafe.ui.components.LoadStatus
 import com.se114.cafe.ui.components.CafeDropdown
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
-internal data class OrderRead<T>(val data: T? = null, val error: String? = null)
+internal data class OrderRead<T>(val data: T? = null, val status: LoadStatus = LoadStatus.Loading)
 
 @Composable
 internal fun <T> rememberOrderRead(key: Any?, revision: Int, read: suspend () -> T): OrderRead<T> {
@@ -39,12 +33,13 @@ internal fun <T> rememberOrderRead(key: Any?, revision: Int, read: suspend () ->
     LaunchedEffect(key, revision, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
+                result = result.copy(status = LoadStatus.Loading)
                 result = try {
-                    OrderRead(data = latestRead())
+                    OrderRead(data = latestRead(), status = LoadStatus.Ready)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (error: Exception) {
-                    OrderRead(error = orderError(error))
+                } catch (_: Exception) {
+                    OrderRead(status = LoadStatus.Failed)
                 }
                 delay(30_000)
             }
@@ -54,40 +49,12 @@ internal fun <T> rememberOrderRead(key: Any?, revision: Int, read: suspend () ->
 }
 
 @Composable
-internal fun OrderReadStatus(result: OrderRead<*>, retry: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    when {
-        result.error != null -> Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            shape = MaterialTheme.shapes.small,
-            color = colors.errorContainer,
-            contentColor = colors.onErrorContainer,
-            border = BorderStroke(1.dp, colors.error)
-        ) {
-            Row(
-                Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(result.error, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                TextButton(
-                    onClick = retry,
-                    colors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer)
-                ) { Text("Thử lại") }
-            }
-        }
-        result.data == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-    }
-}
-
-@Composable
 internal fun OrderFeedback(state: OrderActionState, dismiss: () -> Unit) {
     if (state.sending || state.error != null) AlertDialog(
         onDismissRequest = { if (!state.sending) dismiss() },
         containerColor = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        text = { if (state.sending) Text("Đang gửi đến máy chủ…") else Text(state.error.orEmpty()) },
+        text = { if (state.sending) CafeLoadingIndicator() else Text(state.error.orEmpty()) },
         confirmButton = { if (!state.sending) TextButton(onClick = dismiss) { Text("Đóng") } }
     )
 }

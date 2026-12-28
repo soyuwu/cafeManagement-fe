@@ -57,7 +57,6 @@ internal fun OverviewScreen(
     report: AdminReport?,
     list: LazyListState,
     header: @Composable () -> Unit,
-    status: @Composable () -> Unit,
     openReports: () -> Unit
 ) {
     LazyColumn(
@@ -66,7 +65,6 @@ internal fun OverviewScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item { header() }
-        item { Column { status() } }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Statistic("Sản phẩm", catalog?.products?.size, Modifier.weight(1f))
@@ -93,15 +91,13 @@ internal fun ReportsScreen(
     list: LazyListState,
     report: AdminReport?,
     twoWeeks: Boolean,
-    changePeriod: (Boolean) -> Unit,
-    status: @Composable () -> Unit
+    changePeriod: (Boolean) -> Unit
 ) {
     var showRanking by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
     val reset: () -> Unit = { scope.launch { list.scrollToItem(0) } }
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        status()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             CafeSegmentedRow(
                 options = listOf(false, true),

@@ -34,7 +34,8 @@ import com.se114.cafe.feature.menu.MenuCatalog
 import com.se114.cafe.feature.menu.MenuCategory
 import com.se114.cafe.feature.menu.MenuProduct
 import com.se114.cafe.feature.menu.MenuSelectionDialog
-import com.se114.cafe.feature.menu.MenuSyncStatus
+import com.se114.cafe.ui.components.CafeLoadFeedback
+import com.se114.cafe.ui.components.LoadStatus
 import com.se114.cafe.feature.menu.dong
 import com.se114.cafe.feature.menu.rememberMenuSync
 import com.se114.cafe.feature.order.TablePicker
@@ -53,7 +54,8 @@ internal fun CounterOrderScreen(
     tables: List<OrderTable>,
     update: (CounterDraft) -> Unit,
     revision: Int = 0,
-    readStatus: @Composable () -> Unit = {},
+    tableStatus: LoadStatus = LoadStatus.Ready,
+    retryTables: () -> Unit = {},
     create: () -> Unit
 ) {
     val sync = rememberMenuSync(refreshProducts, refreshAvailability, revision)
@@ -68,6 +70,12 @@ internal fun CounterOrderScreen(
     val subtotal = rows.sumOf { it.amount }
 
     Scaffold(
+        snackbarHost = {
+            CafeLoadFeedback(LoadStatus.combine(sync.status, tableStatus)) {
+                if (sync.status == LoadStatus.Failed) sync.retry()
+                if (tableStatus == LoadStatus.Failed) retryTables()
+            }
+        },
         topBar = { StaffHeader("Tạo đơn tại quầy", back) }
     ) { padding ->
         // On compact windows the entire form can scroll while the grid has its own viewport.
@@ -95,9 +103,9 @@ internal fun CounterOrderScreen(
                         TablePicker(tables, order.tableId, true, { update(order.copy(tableId = it)) }, Modifier.fillMaxWidth())
                     }
                 }
-                readStatus()
-                MenuSyncStatus(sync)
-                if (categories.isNotEmpty() || products.isNotEmpty() || (!sync.loading && sync.error == null)) {
+
+
+                if (categories.isNotEmpty() || products.isNotEmpty() || (sync.status == LoadStatus.Ready)) {
                     MenuCatalog(
                         products = products,
                         categories = categories,
@@ -165,7 +173,7 @@ internal fun CounterOrderScreen(
                         OrderAction(
                             label = "Tạo đơn",
                             onClick = create,
-                            enabled = !sync.loading && sync.error == null &&
+                            enabled = sync.status == LoadStatus.Ready &&
                                 lines.isNotEmpty() && rows.all { it.issue == null } &&
                                 (order.tableId == null || tables.any { it.id == order.tableId })
                         )

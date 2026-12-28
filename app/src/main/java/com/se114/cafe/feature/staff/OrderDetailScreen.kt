@@ -40,6 +40,7 @@ internal fun OrderDetailScreen(
     back: () -> Unit,
     advance: () -> Unit,
     cancel: () -> Unit,
+    readStatus: @Composable () -> Unit,
     collect: (Boolean, String) -> Unit
 ) {
     var transfer by rememberSaveable(order.id) { mutableStateOf(false) }
@@ -55,6 +56,7 @@ internal fun OrderDetailScreen(
     }
 
     Scaffold(
+        snackbarHost = readStatus,
         topBar = {
             StaffHeader(order.orderCode, back, subtitle = "Chi tiết đơn") {
                 StatusBadge(order.stage.label, stageTone, Modifier.padding(end = 12.dp))
