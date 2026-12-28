@@ -25,7 +25,7 @@ internal val OrderResponse.canCollect get() = paymentStatus == "UNPAID" && stage
 internal val OrderResponse.canCancel get() = stage == Stage.PENDING && paymentStatus == "UNPAID"
 
 internal enum class StaffOrderTab(val label: String) {
-    NEW("Mới"), PREPARING("Pha chế"), READY("Sẵn sàng"), PAYMENT("Chờ thanh toán");
+    NEW("Đơn mới"), PREPARING("Pha chế"), READY("Sẵn sàng"), PAYMENT("Chờ thanh toán");
 
     fun includes(order: OrderResponse): Boolean = when (this) {
         NEW -> order.stage == Stage.PENDING

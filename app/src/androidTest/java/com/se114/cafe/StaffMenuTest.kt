@@ -33,14 +33,16 @@ class StaffMenuTest {
         val model = StaffOrdersViewModel(emptyList())
         val orders = OrderViewModel(api)
         compose.setContent { CafeTheme { AppNavGraph(model, orders) } }
-        compose.onNodeWithText("Chờ thanh toán", substring = true).performScrollTo().performClick()
+        listOf("Đơn mới", "Pha chế", "Sẵn sàng", "Chờ thanh toán").forEach { label ->
+            compose.onNodeWithText(label).assertIsDisplayed().performClick().assertIsSelected()
+        }
         compose.onNodeWithText("CF-123").assertIsDisplayed()
         compose.onNodeWithText("Thu tiền").performClick()
         compose.onNodeWithText("Huỷ đơn").assertDoesNotExist()
         compose.onNodeWithText("Xác nhận đã thu 35.000đ").performScrollTo().performClick()
         compose.onNodeWithText("Đã thanh toán").assertExists()
         compose.onNodeWithContentDescription("Quay lại").performClick()
-        compose.onNodeWithText("Chờ thanh toán", substring = true).performScrollTo().performClick()
+        compose.onNodeWithText("Chờ thanh toán").assertIsSelected()
         compose.onNodeWithText("CF-123").assertDoesNotExist()
     }
 

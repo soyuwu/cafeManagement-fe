@@ -27,13 +27,13 @@ fun SignUpScreen(
         onSubmit = submit,
         showBack = true
     ) {
-        AuthTextField(fullName, { fullName = it }, "Họ và tên", "Quản lý Demo", Icons.Outlined.Person)
+        AuthTextField(fullName, { fullName = it }, "Họ và tên", "Nhập họ và tên", Icons.Outlined.Person)
         AuthTextField(
-            phone, { phone = it }, "Số điện thoại", "0900009101",
+            phone, { phone = it }, "Số điện thoại", "Nhập số điện thoại",
             Icons.Outlined.Phone, KeyboardType.Phone
         )
         AuthTextField(
-            email, { email = it }, "Email", "admin@demo.example",
+            email, { email = it }, "Email", "Nhập email",
             Icons.Outlined.Mail, KeyboardType.Email
         )
         PasswordTextField(password, { password = it }, submit)

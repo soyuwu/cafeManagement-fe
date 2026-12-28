@@ -56,7 +56,7 @@ internal fun OrderDetailScreen(
 
     Scaffold(
         topBar = {
-            StaffHeader("Đơn ${order.orderCode}", back) {
+            StaffHeader(order.orderCode, back, subtitle = "Chi tiết đơn") {
                 StatusBadge(order.stage.label, stageTone, Modifier.padding(end = 12.dp))
             }
         }
@@ -72,17 +72,23 @@ internal fun OrderDetailScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             OrderPanel {
-                PriceRow(
-                    order.location + if (order.orderSource == "CUSTOMER_APP") " (app khách)" else " (quầy)",
-                    LocalDateTime.parse(order.createdAt).clock()
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(order.location, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    StatusBadge(if (order.orderSource == "CUSTOMER_APP") "APP KHÁCH" else "QUẦY")
+                }
+                Text(
+                    "Tạo lúc ${LocalDateTime.parse(order.createdAt).clock()}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant
                 )
+                HorizontalDivider(color = colors.outline)
                 order.items.forEach { line ->
                     PriceRow("${line.quantity} × ${line.productName} (${line.variantName})", dong(line.lineTotal))
                     if (!line.note.isNullOrEmpty()) {
                         Text(line.note, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                HorizontalDivider()
+                HorizontalDivider(color = colors.outline)
                 if (!order.note.isNullOrEmpty()) Text("Ghi chú: ${order.note}", style = MaterialTheme.typography.bodyMedium)
                 if (order.discountAmount.signum() > 0) PriceRow("Giảm giá", "−" + dong(order.discountAmount))
                 PriceRow("Tổng", dong(order.totalAmount))

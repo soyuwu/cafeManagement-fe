@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import com.se114.cafe.feature.menu.MenuCatalog
 import com.se114.cafe.feature.menu.MenuCategory
@@ -39,6 +40,7 @@ import com.se114.cafe.feature.menu.rememberMenuSync
 import com.se114.cafe.feature.order.TablePicker
 import com.se114.cafe.network.dto.OrderTable
 import com.se114.cafe.ui.components.CafeTextField
+import com.se114.cafe.ui.components.StatusBadge
 
 @Composable
 internal fun CounterOrderScreen(
@@ -77,14 +79,19 @@ internal fun CounterOrderScreen(
             val compact = maxHeight < 520.dp
             val form = if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier.fillMaxHeight()
             Column(form, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(color = MaterialTheme.colorScheme.surface) {
+                Surface(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                    shape = MaterialTheme.shapes.large,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    color = MaterialTheme.colorScheme.surface
+                ) {
                     Column(
                         Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text("Bàn (tuỳ chọn)", style = MaterialTheme.typography.labelMedium)
+                        Text("Bàn (tuỳ chọn)", style = MaterialTheme.typography.labelLarge)
                         TablePicker(tables, order.tableId, true, { update(order.copy(tableId = it)) }, Modifier.fillMaxWidth())
                     }
                 }
@@ -117,7 +124,10 @@ internal fun CounterOrderScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Đơn hiện tại · ${draft.sumOf { it.quantity }} món", style = MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Đơn hiện tại", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            StatusBadge("${draft.sumOf { it.quantity }} món")
+                        }
                         Column(
                             Modifier
                                 .heightIn(max = 96.dp)

@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -42,7 +44,6 @@ import com.se114.cafe.feature.order.OrderRead
 import com.se114.cafe.feature.order.OrderReadStatus
 import com.se114.cafe.network.dto.OrderResponse
 import com.se114.cafe.ui.components.CafeBottomSheet
-import com.se114.cafe.ui.components.CafeSegmentedRow
 import com.se114.cafe.ui.components.StatusBadge
 import java.time.Duration
 import java.time.LocalDateTime
@@ -79,17 +80,6 @@ internal fun OrdersScreen(
                         shape = MaterialTheme.shapes.medium,
                         border = BorderStroke(1.dp, colors.outline)
                     ) { Text("Hết món", color = colors.onPrimary) }
-                },
-                bottomContent = {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                        CafeSegmentedRow(
-                            options = StaffOrderTab.entries,
-                            selected = tab,
-                            label = { "${it.label} · ${allOrders.count(it::includes)}" },
-                            onSelect = { tab = it },
-                            onDarkContainer = true
-                        )
-                    }
                 }
             )
         },
@@ -117,20 +107,39 @@ internal fun OrdersScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
+            StaffQueueNavigation(tab, queue.data) { tab = it }
             OrderReadStatus(queue, retry)
             LazyColumn(
                 Modifier.weight(1f),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (queue.data != null && orders.isEmpty()) item { Text("Chưa có đơn trong mục này") }
-                itemsIndexed(orders, key = { _, order -> order.id }) { index, order ->
-                    OrderPanel(emphasized = index == 0, onClick = { open(order.id) }) {
+                if (queue.data != null && orders.isEmpty()) item {
+                    OrderPanel {
+                        Column(
+                            Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(tab.icon, null, Modifier.size(32.dp), tint = colors.secondary)
+                            Text(
+                                when (tab) {
+                                    StaffOrderTab.NEW -> "Chưa có đơn mới"
+                                    StaffOrderTab.PREPARING -> "Chưa có đơn đang pha chế"
+                                    StaffOrderTab.READY -> "Chưa có đơn sẵn sàng"
+                                    StaffOrderTab.PAYMENT -> "Chưa có đơn chờ thanh toán"
+                                },
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+                    }
+                }
+                items(orders, key = { it.id }) { order ->
+                    OrderPanel(onClick = { open(order.id) }) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(order.orderCode, style = MaterialTheme.typography.titleLarge)
                             StatusBadge(if (order.orderSource == "CUSTOMER_APP") "APP KHÁCH" else "QUẦY")
                             Spacer(Modifier.weight(1f))
                             val minutes = Duration.between(LocalDateTime.parse(order.createdAt), LocalDateTime.now())
@@ -138,11 +147,21 @@ internal fun OrdersScreen(
                                 .coerceAtLeast(0)
                             Text(
                                 if (minutes == 0L) "Vừa xong" else "$minutes phút trước",
-                                style = MaterialTheme.typography.bodySmall
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant
                             )
                         }
-                        Text(order.location, color = colors.onSurfaceVariant)
-                        order.items.forEach { Text("${it.quantity} × ${it.productName} (${it.variantName})") }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(order.orderCode, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                            Text(order.location, style = MaterialTheme.typography.labelLarge, color = colors.secondary)
+                        }
+                        HorizontalDivider(color = colors.outline)
+                        order.items.forEach { line ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("${line.quantity} ×", style = MaterialTheme.typography.labelLarge, color = colors.secondary)
+                                Text("${line.productName} (${line.variantName})", style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             PaymentTag(order.paymentStatus)
                             Spacer(Modifier.weight(1f))

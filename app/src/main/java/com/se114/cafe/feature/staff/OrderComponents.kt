@@ -43,7 +43,6 @@ internal fun StaffHeader(
 @Composable
 internal fun OrderPanel(
     modifier: Modifier = Modifier,
-    emphasized: Boolean = false,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -51,10 +50,7 @@ internal fun OrderPanel(
     CafeCard(
         modifier = modifier.fillMaxWidth(),
         containerColor = colors.surface,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (emphasized) colors.secondary else colors.outline
-        ),
+        border = BorderStroke(1.dp, colors.outline),
         onClick = onClick,
         content = content
     )
