@@ -43,7 +43,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.se114.cafe.network.AdminDataResource
+import com.se114.cafe.network.AdminRealtimeEvent
+import com.se114.cafe.network.RetrofitClient
 import com.se114.cafe.ui.components.CafeLoadFeedback
 import com.se114.cafe.ui.components.CafeLoadingIndicator
 import com.se114.cafe.ui.components.LoadStatus
@@ -52,6 +58,7 @@ import com.se114.cafe.ui.components.CafeSystemBarStyle
 import com.se114.cafe.ui.theme.CafeRole
 import com.se114.cafe.ui.theme.CafeTheme
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 private enum class Tab(val label: String, val icon: ImageVector) {
@@ -98,18 +105,44 @@ private fun AdminContent(model: AdminViewModel, initialTab: Tab) {
     BackHandler(tab != Tab.Overview) { tab = Tab.Overview }
 
     var refresh by rememberSaveable { mutableIntStateOf(0) }
+    var catalogRealtimeRefresh by remember { mutableIntStateOf(0) }
+    var staffRealtimeRefresh by remember { mutableIntStateOf(0) }
+    var reportsRealtimeRefresh by remember { mutableIntStateOf(0) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val preview = LocalInspectionMode.current
+    LaunchedEffect(lifecycle, preview) {
+        if (!preview) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                RetrofitClient.adminRealtime.events().collect { event ->
+                    when (event) {
+                        AdminRealtimeEvent.Connected -> {
+                            catalogRealtimeRefresh++
+                            staffRealtimeRefresh++
+                            reportsRealtimeRefresh++
+                        }
+                        AdminRealtimeEvent.Disconnected -> Unit
+                        is AdminRealtimeEvent.DataChanged -> when (event.resource) {
+                            AdminDataResource.CATALOG -> catalogRealtimeRefresh++
+                            AdminDataResource.STAFF -> staffRealtimeRefresh++
+                            AdminDataResource.REPORTS -> reportsRealtimeRefresh++
+                        }
+                    }
+                }
+            }
+        }
+    }
     var twoWeeks by rememberSaveable { mutableStateOf(false) }
     val catalog = if (tab == Tab.Overview || tab == Tab.Products) {
-        adminRead(refresh, write.revision, tab) { model.catalog() }
+        adminRead(refresh + catalogRealtimeRefresh, write.revision, tab) { model.catalog() }
     } else null
     val staff = if (tab == Tab.Overview || tab == Tab.Employees) {
-        adminRead(refresh, write.revision, tab) { model.employees() }
+        adminRead(refresh + staffRealtimeRefresh, write.revision, tab) { model.employees() }
     } else null
     val report = when (tab) {
-        Tab.Overview -> adminRead(refresh, write.revision) { model.report(14, rankingDays = 7) }
+        Tab.Overview -> adminRead(refresh + reportsRealtimeRefresh, write.revision) { model.report(14, rankingDays = 7) }
         Tab.Reports -> {
             val days = if (twoWeeks) 14 else 7
-            adminRead(refresh, write.revision, days) { model.report(days) }
+            adminRead(refresh + reportsRealtimeRefresh, write.revision, days) { model.report(days) }
         }
         else -> null
     }

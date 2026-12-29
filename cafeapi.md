@@ -348,6 +348,8 @@ The amount must exactly equal `totalAmount`; the order must still be `UNPAID`; a
 
 ## Admin reports
 
+The admin app connects to `/ws/admin/events` with its authenticated `JSESSIONID` cookie. Only active `ADMIN` sessions may connect. The server broadcasts `admin.data.changed` JSON text events after a committed catalog, staff or report change. The `resource` value is `catalog`, `staff` or `reports`; clients reload the matching REST data and refresh all admin data after reconnecting. Events are invalidation notices, not data snapshots.
+
 All report endpoints require an active `ADMIN` session. Optional date filters use ISO format (`YYYY-MM-DD`) and are inclusive.
 
 ### Revenue
