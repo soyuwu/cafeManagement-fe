@@ -21,16 +21,23 @@ import com.se114.cafe.ui.components.CafeLoadingIndicator
 import com.se114.cafe.ui.components.LoadStatus
 import com.se114.cafe.ui.components.CafeDropdown
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 
 internal data class OrderRead<T>(val data: T? = null, val status: LoadStatus = LoadStatus.Loading)
 
 @Composable
-internal fun <T> rememberOrderRead(key: Any?, revision: Int, read: suspend () -> T): OrderRead<T> {
+internal fun <T> rememberOrderRead(
+    key: Any?,
+    revision: Int,
+    refreshRevision: Int = 0,
+    realtimeConnected: Boolean = false,
+    read: suspend () -> T
+): OrderRead<T> {
     var result by remember(key, revision) { mutableStateOf(OrderRead<T>()) }
     val latestRead by rememberUpdatedState(read)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(key, revision, lifecycle) {
+    LaunchedEffect(key, revision, refreshRevision, realtimeConnected, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 result = result.copy(status = LoadStatus.Loading)
@@ -41,7 +48,11 @@ internal fun <T> rememberOrderRead(key: Any?, revision: Int, read: suspend () ->
                 } catch (_: Exception) {
                     OrderRead(status = LoadStatus.Failed)
                 }
-                delay(30_000)
+                if (realtimeConnected && result.status != LoadStatus.Failed) {
+                    awaitCancellation()
+                } else {
+                    delay(30_000)
+                }
             }
         }
     }

@@ -8,9 +8,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -29,6 +33,8 @@ import com.se114.cafe.feature.order.OrderFeedback
 import com.se114.cafe.ui.components.CafeLoadFeedback
 import com.se114.cafe.feature.order.OrderViewModel
 import com.se114.cafe.feature.order.rememberOrderRead
+import com.se114.cafe.network.RetrofitClient
+import com.se114.cafe.network.StaffOrderRealtimeEvent
 import com.se114.cafe.feature.staff.CounterDraft
 import com.se114.cafe.feature.staff.CounterOrderScreen
 import com.se114.cafe.feature.staff.OrderDetailScreen
@@ -38,6 +44,7 @@ import com.se114.cafe.feature.staff.StaffOrdersViewModel
 import com.se114.cafe.feature.staff.stage
 import com.se114.cafe.ui.theme.CafeRole
 import com.se114.cafe.ui.theme.CafeTheme
+import kotlinx.coroutines.flow.collect
 
 @Composable
 fun AppNavGraph(model: StaffOrdersViewModel = viewModel(), orders: OrderViewModel = viewModel(), startDestination: String = "orders", isAdmin: Boolean = false) {
@@ -51,7 +58,34 @@ fun AppNavGraph(model: StaffOrdersViewModel = viewModel(), orders: OrderViewMode
         NavHost(nav, startDestination = startDestination) {
             composable("orders") {
                 var retry by remember { mutableIntStateOf(0) }
-                val queue = rememberOrderRead(retry, action.revision, orders::queue)
+                var realtimeConnected by remember { mutableStateOf(false) }
+                var refreshRevision by remember { mutableIntStateOf(0) }
+                val lifecycle = LocalLifecycleOwner.current.lifecycle
+                LaunchedEffect(lifecycle) {
+                    lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                        try {
+                            RetrofitClient.staffOrderRealtime.events().collect { event ->
+                                when (event) {
+                                    StaffOrderRealtimeEvent.Connected -> {
+                                        realtimeConnected = true
+                                        refreshRevision++
+                                    }
+                                    StaffOrderRealtimeEvent.Disconnected -> realtimeConnected = false
+                                    is StaffOrderRealtimeEvent.OrderCreated -> refreshRevision++
+                                }
+                            }
+                        } finally {
+                            realtimeConnected = false
+                        }
+                    }
+                }
+                val queue = rememberOrderRead(
+                    key = retry,
+                    revision = action.revision,
+                    refreshRevision = refreshRevision,
+                    realtimeConnected = realtimeConnected,
+                    read = orders::queue
+                )
                 StaffOrdersScreen(
                     state = menu,
                     queue = queue,
@@ -75,7 +109,7 @@ fun AppNavGraph(model: StaffOrdersViewModel = viewModel(), orders: OrderViewMode
             }
             composable("counter") {
                 var retry by remember { mutableIntStateOf(0) }
-                val tables = rememberOrderRead(retry, action.revision, orders::tables)
+                val tables = rememberOrderRead(retry, action.revision, read = orders::tables)
                 LaunchedEffect(action.createdId) {
                     action.createdId?.let { id ->
                         nav.navigate("orders/$id") { popUpTo("counter") { inclusive = true } }
@@ -143,7 +177,7 @@ fun AppNavGraphCustomer(model: CustomerViewModel = viewModel(), orders: OrderVie
             }
             composable(CustomerCart) {
                 var retry by remember { mutableIntStateOf(0) }
-                val tables = rememberOrderRead(retry, action.revision, orders::tables)
+                val tables = rememberOrderRead(retry, action.revision, read = orders::tables)
                 val sync = rememberMenuSync(model::refreshProducts, model::refreshAvailability, action.revision)
                 LaunchedEffect(action.createdId) {
                     if (action.createdId != null) {
@@ -166,7 +200,7 @@ fun AppNavGraphCustomer(model: CustomerViewModel = viewModel(), orders: OrderVie
             }
             composable(CustomerOrders) {
                 var retry by remember { mutableIntStateOf(0) }
-                val history = rememberOrderRead(retry, action.revision, orders::history)
+                val history = rememberOrderRead(retry, action.revision, read = orders::history)
                 val (active, past) = history.data.orEmpty().partition { it.orderStatus in setOf("PENDING", "PREPARING", "READY") }
                 CustomerOrdersScreen(
                     activeOrders = active.map { it.activeCard() },
