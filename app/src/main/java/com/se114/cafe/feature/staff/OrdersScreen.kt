@@ -42,10 +42,9 @@ import com.se114.cafe.feature.menu.dong
 import com.se114.cafe.feature.menu.rememberMenuSync
 import com.se114.cafe.feature.order.OrderRead
 import com.se114.cafe.network.dto.OrderResponse
+import com.se114.cafe.util.CafeDateTime
 import com.se114.cafe.ui.components.CafeBottomSheet
 import com.se114.cafe.ui.components.StatusBadge
-import java.time.Duration
-import java.time.LocalDateTime
 
 @Composable
 internal fun OrdersScreen(
@@ -141,9 +140,7 @@ internal fun OrdersScreen(
                         ) {
                             StatusBadge(if (order.orderSource == "CUSTOMER_APP") "APP KHÁCH" else "QUẦY")
                             Spacer(Modifier.weight(1f))
-                            val minutes = Duration.between(LocalDateTime.parse(order.createdAt), LocalDateTime.now())
-                                .toMinutes()
-                                .coerceAtLeast(0)
+                            val minutes = CafeDateTime.minutesSince(order.createdAt)
                             Text(
                                 if (minutes == 0L) "Vừa xong" else "$minutes phút trước",
                                 style = MaterialTheme.typography.bodySmall,

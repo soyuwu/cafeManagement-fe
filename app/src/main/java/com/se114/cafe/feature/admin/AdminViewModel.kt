@@ -7,6 +7,7 @@ import com.se114.cafe.network.api.*
 import com.se114.cafe.network.dto.*
 import com.se114.cafe.repository.CategoryRepository
 import com.se114.cafe.repository.ProductRepository
+import com.se114.cafe.util.CafeDateTime
 import java.io.IOException
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -67,7 +68,7 @@ internal class AdminViewModel(
 
     suspend fun employees() = api.users().filter { it.role == "STAFF" }
 
-    suspend fun report(days: Int, rankingDays: Int = days, end: LocalDate = LocalDate.now()): AdminReport = coroutineScope {
+    suspend fun report(days: Int, rankingDays: Int = days, end: LocalDate = CafeDateTime.today()): AdminReport = coroutineScope {
         val ranked = async {
             api.ranking(end.minusDays(rankingDays - 1L).toString(), end.toString())
                 .sortedByDescending { it.quantity }

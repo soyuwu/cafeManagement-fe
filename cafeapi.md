@@ -3,6 +3,7 @@
 Base URL: `http://localhost:8080`
 
 All JSON requests use `Content-Type: application/json`.
+All timestamp fields in responses use ISO-8601 UTC timestamps with a `Z` suffix. Report date filters (`YYYY-MM-DD`) are interpreted in the cafe's `Asia/Ho_Chi_Minh` business timezone.
 
 ## Session authentication
 

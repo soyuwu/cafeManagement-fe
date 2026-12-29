@@ -3,8 +3,7 @@ package com.se114.cafe.feature.customer
 import java.math.BigDecimal
 import com.se114.cafe.network.dto.OrderResponse
 import com.se114.cafe.feature.staff.Stage
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
+import com.se114.cafe.util.CafeDateTime
 
 enum class OrderStepStatus {
     COMPLETED, // Đã xong (icon check xanh)
@@ -64,10 +63,10 @@ internal fun OrderResponse.activeCard(): ActiveOrder {
         OrderTimelineStep(stage.label, status = progress)
     }
     return ActiveOrder(orderCode, tableId?.let { "Bàn #$it" } ?: "Mang đi",
-        LocalDateTime.parse(createdAt).format(DateTimeFormatter.ofPattern("HH:mm")), paymentLabel, steps,
+        CafeDateTime.clock(createdAt), paymentLabel, steps,
         items.map { OrderItemSummary(it.productName, it.quantity, it.variantName, it.lineTotal) }, totalAmount, false)
 }
 
 internal fun OrderResponse.pastCard() = PastOrder(orderCode, items.sumOf { it.quantity },
-    LocalDateTime.parse(createdAt).format(DateTimeFormatter.ofPattern("dd/MM/yyyy · HH:mm")),
+    CafeDateTime.fullDateTime(createdAt),
     totalAmount, "${Stage.valueOf(orderStatus).label} · $paymentLabel")
