@@ -3,6 +3,7 @@
 Base URL: `http://localhost:8080`
 
 All JSON requests use `Content-Type: application/json`.
+All timestamp fields in responses use ISO-8601 UTC timestamps with a `Z` suffix. Report date filters (`YYYY-MM-DD`) are interpreted in the cafe's `Asia/Ho_Chi_Minh` business timezone.
 
 ## Session authentication
 
@@ -288,6 +289,22 @@ All endpoints in this section require an active `STAFF` or `ADMIN` session.
 
 Returns `PENDING`, `PREPARING`, and `READY` orders plus `SERVED` orders whose payment status is `UNPAID`, oldest first (ID breaks time ties). Paid served orders and cancelled orders are excluded. The staff payment tab filters this list to unpaid, non-cancelled orders.
 
+### Realtime staff order events
+
+Staff clients may open a WebSocket connection to `/ws/staff/orders`. The handshake must include the authenticated `JSESSIONID` cookie. Only active `STAFF` and `ADMIN` sessions may connect; all authorized staff receive events for this single cafe.
+
+When a new order has committed successfully, the server sends this text frame to connected staff clients:
+
+```json
+{
+  "type": "order.created",
+  "orderId": 123,
+  "occurredAt": "2026-12-29T15:00:00Z"
+}
+```
+
+The event is a notification, not the source of truth. Clients refresh `GET /api/staff/orders` after connecting and after receiving `order.created`; they also reconnect and refresh after a dropped connection. Publish only after the order transaction commits. No branch identifier or client-supplied user ID is used.
+
 ### View any order detail
 
 `GET /api/staff/orders/{id}`
@@ -330,6 +347,8 @@ The amount must exactly equal `totalAmount`; the order must still be `UNPAID`; a
 `GET /api/staff/orders/{id}/payments`
 
 ## Admin reports
+
+The admin app connects to `/ws/admin/events` with its authenticated `JSESSIONID` cookie. Only active `ADMIN` sessions may connect. The server broadcasts `admin.data.changed` JSON text events after a committed catalog, staff or report change. The `resource` value is `catalog`, `staff` or `reports`; clients reload the matching REST data and refresh all admin data after reconnecting. Events are invalidation notices, not data snapshots.
 
 All report endpoints require an active `ADMIN` session. Optional date filters use ISO format (`YYYY-MM-DD`) and are inclusive.
 

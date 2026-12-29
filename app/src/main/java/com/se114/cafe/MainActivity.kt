@@ -23,6 +23,9 @@ import com.se114.cafe.navigation.AppNavGraph
 import com.se114.cafe.navigation.AppNavGraphCustomer
 import com.se114.cafe.navigation.menuNetworkReady
 import com.se114.cafe.network.RetrofitClient
+import com.se114.cafe.ui.components.CafeLoadFeedback
+import com.se114.cafe.ui.components.CafeLoadingIndicator
+import com.se114.cafe.ui.components.LoadStatus
 import com.se114.cafe.ui.theme.CafeRole
 import com.se114.cafe.ui.theme.CafeTheme
 
@@ -106,13 +109,15 @@ private fun AuthNavGraph(model: AuthViewModel = viewModel()) {
                 }
             }
         }
+        if (state.restoreFailed) {
+            Box(Modifier.align(Alignment.BottomCenter)) { CafeLoadFeedback(LoadStatus.Failed, model::restore) }
+        }
         if (state.busy || state.error != null || state.registered) AlertDialog(
             onDismissRequest = { if (!state.busy) model.dismiss() },
-            text = { Text(when {
-                state.busy -> "Đang xử lý…"
-                state.registered -> "Đăng ký thành công. Vui lòng đăng nhập."
-                else -> state.error.orEmpty()
-            }) },
+            text = {
+                if (state.busy) CafeLoadingIndicator()
+                else Text(if (state.registered) "Đăng ký thành công. Vui lòng đăng nhập." else state.error.orEmpty())
+            },
             confirmButton = { if (!state.busy) TextButton(onClick = model::dismiss) { Text("Đóng") } }
         )
     }

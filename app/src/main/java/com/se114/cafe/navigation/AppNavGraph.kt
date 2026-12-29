@@ -8,9 +8,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -26,9 +30,11 @@ import com.se114.cafe.feature.customer.activeCard
 import com.se114.cafe.feature.customer.pastCard
 import com.se114.cafe.feature.menu.rememberMenuSync
 import com.se114.cafe.feature.order.OrderFeedback
-import com.se114.cafe.feature.order.OrderReadStatus
+import com.se114.cafe.ui.components.CafeLoadFeedback
 import com.se114.cafe.feature.order.OrderViewModel
 import com.se114.cafe.feature.order.rememberOrderRead
+import com.se114.cafe.network.RetrofitClient
+import com.se114.cafe.network.StaffOrderRealtimeEvent
 import com.se114.cafe.feature.staff.CounterDraft
 import com.se114.cafe.feature.staff.CounterOrderScreen
 import com.se114.cafe.feature.staff.OrderDetailScreen
@@ -38,6 +44,7 @@ import com.se114.cafe.feature.staff.StaffOrdersViewModel
 import com.se114.cafe.feature.staff.stage
 import com.se114.cafe.ui.theme.CafeRole
 import com.se114.cafe.ui.theme.CafeTheme
+import kotlinx.coroutines.flow.collect
 
 @Composable
 fun AppNavGraph(model: StaffOrdersViewModel = viewModel(), orders: OrderViewModel = viewModel(), startDestination: String = "orders", isAdmin: Boolean = false) {
@@ -51,7 +58,34 @@ fun AppNavGraph(model: StaffOrdersViewModel = viewModel(), orders: OrderViewMode
         NavHost(nav, startDestination = startDestination) {
             composable("orders") {
                 var retry by remember { mutableIntStateOf(0) }
-                val queue = rememberOrderRead(retry, action.revision, orders::queue)
+                var realtimeConnected by remember { mutableStateOf(false) }
+                var refreshRevision by remember { mutableIntStateOf(0) }
+                val lifecycle = LocalLifecycleOwner.current.lifecycle
+                LaunchedEffect(lifecycle) {
+                    lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                        try {
+                            RetrofitClient.staffOrderRealtime.events().collect { event ->
+                                when (event) {
+                                    StaffOrderRealtimeEvent.Connected -> {
+                                        realtimeConnected = true
+                                        refreshRevision++
+                                    }
+                                    StaffOrderRealtimeEvent.Disconnected -> realtimeConnected = false
+                                    is StaffOrderRealtimeEvent.OrderCreated -> refreshRevision++
+                                }
+                            }
+                        } finally {
+                            realtimeConnected = false
+                        }
+                    }
+                }
+                val queue = rememberOrderRead(
+                    key = retry,
+                    revision = action.revision,
+                    refreshRevision = refreshRevision,
+                    realtimeConnected = realtimeConnected,
+                    read = orders::queue
+                )
                 StaffOrdersScreen(
                     state = menu,
                     queue = queue,
@@ -75,7 +109,7 @@ fun AppNavGraph(model: StaffOrdersViewModel = viewModel(), orders: OrderViewMode
             }
             composable("counter") {
                 var retry by remember { mutableIntStateOf(0) }
-                val tables = rememberOrderRead(retry, action.revision, orders::tables)
+                val tables = rememberOrderRead(retry, action.revision, read = orders::tables)
                 LaunchedEffect(action.createdId) {
                     action.createdId?.let { id ->
                         nav.navigate("orders/$id") { popUpTo("counter") { inclusive = true } }
@@ -92,7 +126,8 @@ fun AppNavGraph(model: StaffOrdersViewModel = viewModel(), orders: OrderViewMode
                     tables = tables.data.orEmpty(),
                     update = model::editDraft,
                     revision = action.revision,
-                    readStatus = { OrderReadStatus(tables) { retry++ } }
+                    tableStatus = tables.status,
+                    retryTables = { retry++ }
                 ) {
                     orders.create(draft.request(), atCounter = true) { model.editDraft(CounterDraft()) }
                 }
@@ -103,17 +138,17 @@ fun AppNavGraph(model: StaffOrdersViewModel = viewModel(), orders: OrderViewMode
                 val detail = rememberOrderRead(id to retry, action.revision) { orders.detail(id) }
                 val order = detail.data
                 if (order == null) {
-                    Scaffold(topBar = { StaffHeader("Chi tiết đơn", { nav.popBackStack() }) }) { padding ->
-                        androidx.compose.foundation.layout.Box(Modifier.padding(padding)) {
-                            OrderReadStatus(detail) { retry++ }
-                        }
-                    }
+                    Scaffold(
+                        topBar = { StaffHeader("Chi tiết đơn", { nav.popBackStack() }) },
+                        snackbarHost = { CafeLoadFeedback(detail.status) { retry++ } }
+                    ) { padding -> androidx.compose.foundation.layout.Spacer(Modifier.padding(padding)) }
                 } else {
                     OrderDetailScreen(
                         order = order,
                         back = { nav.popBackStack() },
                         advance = { order.stage.next?.let { orders.status(id, it) } },
                         cancel = { orders.status(id, "CANCELLED") },
+                        readStatus = { CafeLoadFeedback(detail.status) { retry++ } },
                         collect = { transfer, ref -> orders.pay(order, transfer, ref) }
                     )
                 }
@@ -142,7 +177,7 @@ fun AppNavGraphCustomer(model: CustomerViewModel = viewModel(), orders: OrderVie
             }
             composable(CustomerCart) {
                 var retry by remember { mutableIntStateOf(0) }
-                val tables = rememberOrderRead(retry, action.revision, orders::tables)
+                val tables = rememberOrderRead(retry, action.revision, read = orders::tables)
                 val sync = rememberMenuSync(model::refreshProducts, model::refreshAvailability, action.revision)
                 LaunchedEffect(action.createdId) {
                     if (action.createdId != null) {
@@ -159,19 +194,20 @@ fun AppNavGraphCustomer(model: CustomerViewModel = viewModel(), orders: OrderVie
                     selectTable = model::selectTable,
                     submit = { state.request()?.let { orders.create(it, atCounter = false, model::clearCart) } },
                     onBack = { nav.popBackStack() },
-                    readStatus = { OrderReadStatus(tables) { retry++ } }
+                    tableStatus = tables.status,
+                    retryTables = { retry++ }
                 )
             }
             composable(CustomerOrders) {
                 var retry by remember { mutableIntStateOf(0) }
-                val history = rememberOrderRead(retry, action.revision, orders::history)
+                val history = rememberOrderRead(retry, action.revision, read = orders::history)
                 val (active, past) = history.data.orEmpty().partition { it.orderStatus in setOf("PENDING", "PREPARING", "READY") }
                 CustomerOrdersScreen(
                     activeOrders = active.map { it.activeCard() },
                     pastOrders = past.map { it.pastCard() },
                     onBackClick = { nav.popBackStack() },
                     loaded = history.data != null,
-                    readStatus = { OrderReadStatus(history) { retry++ } }
+                    readStatus = { CafeLoadFeedback(history.status) { retry++ } }
                 )
             }
         }

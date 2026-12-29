@@ -25,7 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.se114.cafe.feature.menu.MenuSync
-import com.se114.cafe.feature.menu.MenuSyncStatus
+import com.se114.cafe.ui.components.CafeLoadFeedback
+import com.se114.cafe.ui.components.LoadStatus
 import com.se114.cafe.feature.menu.dong
 import com.se114.cafe.feature.order.TablePicker
 import com.se114.cafe.network.dto.OrderTable
@@ -43,9 +44,16 @@ internal fun CartScreen(
     selectTable: (Long?) -> Unit,
     submit: () -> Unit,
     onBack: () -> Unit,
-    readStatus: @Composable () -> Unit = {}
+    tableStatus: LoadStatus = LoadStatus.Ready,
+    retryTables: () -> Unit = {}
 ) {
     Scaffold(
+        snackbarHost = {
+            CafeLoadFeedback(LoadStatus.combine(sync.status, tableStatus)) {
+                if (sync.status == LoadStatus.Failed) sync.retry()
+                if (tableStatus == LoadStatus.Failed) retryTables()
+            }
+        },
         topBar = { CafeTopBar("Giỏ hàng", onBack = onBack) },
         bottomBar = {
             Surface(
@@ -67,7 +75,7 @@ internal fun CartScreen(
                     TablePicker(tables, state.tableId, false, selectTable, Modifier.fillMaxWidth())
                     Button(
                         onClick = submit,
-                        enabled = !sync.loading && sync.error == null &&
+                        enabled = sync.status == LoadStatus.Ready &&
                             state.rows.isNotEmpty() && state.rows.none { it.issue != null } &&
                             tables.any { it.id == state.tableId },
                         shape = MaterialTheme.shapes.medium,
@@ -86,8 +94,8 @@ internal fun CartScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item { readStatus() }
-            item { MenuSyncStatus(sync) }
+
+
             if (state.rows.isEmpty()) item { Text("Giỏ hàng trống") }
             items(state.rows, key = { "${it.item.productId}/${it.item.variantId}" }) { row ->
                 val item = row.item

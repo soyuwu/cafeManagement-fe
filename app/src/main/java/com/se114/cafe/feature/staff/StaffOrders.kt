@@ -9,8 +9,6 @@ import com.se114.cafe.repository.MenuRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 
 internal enum class Stage(val tab: String, val label: String, val next: String?, val action: String) {
     PENDING("Mới", "Mới", "PREPARING", "Nhận đơn · Bắt đầu pha"),
@@ -36,7 +34,6 @@ internal enum class StaffOrderTab(val label: String) {
 }
 
 internal val OrderResponse.location get() = tableId?.let { "Bàn #$it" } ?: "Mang đi"
-internal fun LocalDateTime.clock(): String = format(DateTimeFormatter.ofPattern("HH:mm"))
 
 internal data class CounterDraft(
     val items: List<DraftItem> = emptyList(), val tableId: Long? = null, val note: String = ""

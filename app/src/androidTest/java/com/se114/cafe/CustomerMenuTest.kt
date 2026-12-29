@@ -12,6 +12,8 @@ import com.se114.cafe.feature.customer.CustomerViewModel
 import com.se114.cafe.feature.menu.*
 import com.se114.cafe.navigation.AppNavGraphCustomer
 import com.se114.cafe.network.dto.ProductVariantResponse
+import com.se114.cafe.ui.components.CafeLoadFeedback
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
@@ -55,19 +57,28 @@ class CustomerMenuTest {
     }
 
     @Test fun menuSync_canRetryAfterNetworkError() {
+        val firstRead = CompletableDeferred<Unit>()
         var fail = true
         var loaded by mutableStateOf(false)
         compose.setContent {
             val sync = rememberMenuSync({
-                if (fail) throw IOException()
+                firstRead.await()
+                if (fail) throw IOException("backend detail")
                 loaded = true
             }, {})
-            MenuSyncStatus(sync)
+            CafeLoadFeedback(sync.status, sync.retry)
             if (loaded) androidx.compose.material3.Text("Đã tải")
         }
-        compose.onNodeWithText("Không đồng bộ được thực đơn").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Đang tải").assertIsDisplayed()
+        compose.onNodeWithText("Đang tải").assertDoesNotExist()
+        compose.runOnIdle { firstRead.complete(Unit) }
+        compose.onNodeWithText("Kiểm tra kết nối mạng").assertIsDisplayed()
+        compose.onNodeWithText("backend detail").assertDoesNotExist()
+        compose.onNodeWithText("Thử lại").performClick()
+        compose.onNodeWithText("Kiểm tra kết nối mạng").assertIsDisplayed()
         compose.runOnIdle { fail = false }
         compose.onNodeWithText("Thử lại").performClick()
         compose.onNodeWithText("Đã tải").assertIsDisplayed()
+        compose.onNodeWithText("Kiểm tra kết nối mạng").assertDoesNotExist()
     }
 }

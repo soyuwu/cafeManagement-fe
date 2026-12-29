@@ -6,6 +6,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import android.content.Context
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Request
 
 object RetrofitClient {
     val session = SessionStore()
@@ -33,6 +34,19 @@ object RetrofitClient {
                 GsonConverterFactory.create()
             )
             .build()
+
+    internal val staffOrderRealtime = StaffOrderRealtimeClient(
+        client,
+        Request.Builder()
+            .url(BASE_URL.toHttpUrl().newBuilder().addPathSegments("ws/staff/orders").build())
+            .build()
+    )
+    internal val adminRealtime = AdminRealtimeClient(
+        client,
+        Request.Builder()
+            .url(BASE_URL.toHttpUrl().newBuilder().addPathSegments("ws/admin/events").build())
+            .build()
+    )
 
     // Order creation and payment have no idempotency key on the backend.
     internal val orderApi: OrderApi = retrofit.newBuilder()

@@ -37,16 +37,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.se114.cafe.feature.menu.MenuData
-import com.se114.cafe.feature.menu.MenuSyncStatus
+import com.se114.cafe.ui.components.CafeLoadFeedback
 import com.se114.cafe.feature.menu.dong
 import com.se114.cafe.feature.menu.rememberMenuSync
 import com.se114.cafe.feature.order.OrderRead
-import com.se114.cafe.feature.order.OrderReadStatus
 import com.se114.cafe.network.dto.OrderResponse
+import com.se114.cafe.util.CafeDateTime
 import com.se114.cafe.ui.components.CafeBottomSheet
 import com.se114.cafe.ui.components.StatusBadge
-import java.time.Duration
-import java.time.LocalDateTime
 
 @Composable
 internal fun OrdersScreen(
@@ -68,6 +66,7 @@ internal fun OrdersScreen(
     val orders = allOrders.filter(tab::includes)
 
     Scaffold(
+        snackbarHost = { CafeLoadFeedback(queue.status, retry) },
         topBar = {
             StaffHeader(
                 title = "Đơn hàng",
@@ -108,7 +107,6 @@ internal fun OrdersScreen(
                 .padding(padding)
         ) {
             StaffQueueNavigation(tab, queue.data) { tab = it }
-            OrderReadStatus(queue, retry)
             LazyColumn(
                 Modifier.weight(1f),
                 contentPadding = PaddingValues(16.dp),
@@ -142,9 +140,7 @@ internal fun OrdersScreen(
                         ) {
                             StatusBadge(if (order.orderSource == "CUSTOMER_APP") "APP KHÁCH" else "QUẦY")
                             Spacer(Modifier.weight(1f))
-                            val minutes = Duration.between(LocalDateTime.parse(order.createdAt), LocalDateTime.now())
-                                .toMinutes()
-                                .coerceAtLeast(0)
+                            val minutes = CafeDateTime.minutesSince(order.createdAt)
                             Text(
                                 if (minutes == 0L) "Vừa xong" else "$minutes phút trước",
                                 style = MaterialTheme.typography.bodySmall,
@@ -185,7 +181,7 @@ internal fun OrdersScreen(
             title = "Tình trạng món"
         ) {
             val sync = rememberMenuSync(refreshProducts, refreshAvailability)
-            MenuSyncStatus(sync)
+            CafeLoadFeedback(sync.status, sync.retry)
             Column(
                 Modifier
                     .fillMaxWidth()

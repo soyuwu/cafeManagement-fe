@@ -30,7 +30,8 @@ import androidx.compose.ui.unit.dp
 import com.se114.cafe.feature.menu.MenuCatalog
 import com.se114.cafe.feature.menu.MenuSelectionDialog
 import com.se114.cafe.feature.menu.MenuSync
-import com.se114.cafe.feature.menu.MenuSyncStatus
+import com.se114.cafe.ui.components.CafeLoadFeedback
+import com.se114.cafe.ui.components.LoadStatus
 import com.se114.cafe.feature.menu.dong
 import com.se114.cafe.ui.components.CafeSystemBarStyle
 import com.se114.cafe.ui.components.CafeTextField
@@ -52,6 +53,7 @@ internal fun MenuScreen(
     val category = selectedCategory?.takeIf { id -> categories.any { it.id == id } } ?: categories.firstOrNull()?.id
 
     Scaffold(
+        snackbarHost = { CafeLoadFeedback(sync.status, sync.retry) },
         bottomBar = {
             if (state.quantity > 0) {
                 Surface(
@@ -109,8 +111,8 @@ internal fun MenuScreen(
                 label = "Tìm món",
                 leadingIcon = { Icon(Icons.Outlined.Search, null) }
             )
-            MenuSyncStatus(sync)
-            if (categories.isNotEmpty() || (!sync.loading && sync.error == null)) {
+
+            if (categories.isNotEmpty() || (sync.status == LoadStatus.Ready)) {
                 MenuCatalog(
                     products = products.filter { it.name.contains(query.trim(), ignoreCase = true) },
                     categories = categories,

@@ -28,11 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.se114.cafe.feature.menu.dong
 import com.se114.cafe.network.dto.OrderResponse
+import com.se114.cafe.util.CafeDateTime
 import com.se114.cafe.ui.components.CafeSegmentedRow
 import com.se114.cafe.ui.components.CafeStatusTone
 import com.se114.cafe.ui.components.CafeTextField
 import com.se114.cafe.ui.components.StatusBadge
-import java.time.LocalDateTime
 
 @Composable
 internal fun OrderDetailScreen(
@@ -40,6 +40,7 @@ internal fun OrderDetailScreen(
     back: () -> Unit,
     advance: () -> Unit,
     cancel: () -> Unit,
+    readStatus: @Composable () -> Unit,
     collect: (Boolean, String) -> Unit
 ) {
     var transfer by rememberSaveable(order.id) { mutableStateOf(false) }
@@ -55,6 +56,7 @@ internal fun OrderDetailScreen(
     }
 
     Scaffold(
+        snackbarHost = readStatus,
         topBar = {
             StaffHeader(order.orderCode, back, subtitle = "Chi tiết đơn") {
                 StatusBadge(order.stage.label, stageTone, Modifier.padding(end = 12.dp))
@@ -77,7 +79,7 @@ internal fun OrderDetailScreen(
                     StatusBadge(if (order.orderSource == "CUSTOMER_APP") "APP KHÁCH" else "QUẦY")
                 }
                 Text(
-                    "Tạo lúc ${LocalDateTime.parse(order.createdAt).clock()}",
+                    "Tạo lúc ${CafeDateTime.clock(order.createdAt)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant
                 )

@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class OrderViewModelTest {
-    private val order = """{"id":5000000000,"orderCode":"CF123","orderSource":"STAFF","orderStatus":"PENDING","paymentStatus":"UNPAID","totalAmount":37250.50,"discountAmount":0,"createdAt":"2026-01-01T09:00:00","items":[]}"""
+    private val order = """{"id":5000000000,"orderCode":"CF123","orderSource":"STAFF","orderStatus":"PENDING","paymentStatus":"UNPAID","totalAmount":37250.50,"discountAmount":0,"createdAt":"2026-01-01T09:00:00Z","items":[]}"""
     private val draft = CreateOrder(9, listOf(OrderItemRequest(4, 7, 2)), "ít đá")
     private var status = 201
     private var responseBody = order

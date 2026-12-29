@@ -20,8 +20,8 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
 class CatalogRepositoryTest {
-    private val category = """{"id":3,"name":"Coffee","sortOrder":1,"isActive":true,"createdAt":"2026-11-22T10:00:00"}"""
-    private val product = """{"id":7,"categoryId":3,"name":"Latte","isActive":true,"isAvailable":false,"createdAt":"2026-11-22T10:00:00","updatedAt":"2026-11-22T11:00:00"}"""
+    private val category = """{"id":3,"name":"Coffee","sortOrder":1,"isActive":true,"createdAt":"2026-11-22T10:00:00Z"}"""
+    private val product = """{"id":7,"categoryId":3,"name":"Latte","isActive":true,"isAvailable":false,"createdAt":"2026-11-22T10:00:00Z","updatedAt":"2026-11-22T11:00:00Z"}"""
     private val calls = mutableListOf<String>()
     private val bodies = mutableListOf<String>()
     private val client = OkHttpClient.Builder().addInterceptor { chain ->

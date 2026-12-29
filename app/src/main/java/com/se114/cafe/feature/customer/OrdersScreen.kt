@@ -50,6 +50,7 @@ fun OrdersScreen(
     loaded: Boolean = true,
     readStatus: @Composable () -> Unit = {}
 ) = Scaffold(
+    snackbarHost = readStatus,
     topBar = { CafeTopBar("Đơn của tôi", onBack = onBackClick) }
 ) { padding ->
     LazyColumn(
@@ -60,7 +61,6 @@ fun OrdersScreen(
         contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        item { readStatus() }
         if (loaded && activeOrders.isEmpty() && pastOrders.isEmpty()) {
             item { Text("Chưa có đơn hàng.", style = MaterialTheme.typography.bodyLarge) }
         }

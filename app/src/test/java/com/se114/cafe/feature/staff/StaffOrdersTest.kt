@@ -8,7 +8,7 @@ import org.junit.Test
 class StaffOrdersTest {
     private fun order(status: String, payment: String) = com.se114.cafe.network.dto.OrderResponse(
         1, "CF-000001", "STAFF", 3, status, payment, 35000.toBigDecimal(),
-        0.toBigDecimal(), null, "2026-01-01T09:00:00", emptyList()
+        0.toBigDecimal(), null, "2026-01-01T09:00:00Z", emptyList()
     )
 
     @Test fun paymentTabIncludesUnpaidServedOrdersButExcludesPaidAndCancelledOrders() {
