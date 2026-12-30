@@ -18,7 +18,19 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
+
+internal const val MAX_PRODUCT_IMAGE_BYTES = 5 * 1024 * 1024
+internal val ALLOWED_PRODUCT_IMAGE_TYPES = setOf("image/jpeg", "image/jpg", "image/png", "image/webp")
+
+internal class SelectedImage(
+    val fileName: String,
+    val contentType: String,
+    val bytes: ByteArray
+)
 
 internal enum class Availability(val label: String) {
     Available("Còn bán"), SoldOut("Tạm hết"), Hidden("Đã ẩn")
@@ -44,6 +56,9 @@ internal fun adminError(e: Exception): String = when (e) {
         403 -> "Tài khoản không có quyền quản trị."
         404 -> "Dữ liệu yêu cầu không còn tồn tại."
         409 -> "Dữ liệu bị trùng hoặc đã thay đổi. Vui lòng kiểm tra lại."
+        413 -> "Ảnh vượt quá dung lượng cho phép (tối đa 5 MB)."
+        502 -> "Không thể tải ảnh lên dịch vụ lưu trữ."
+        503 -> "Dịch vụ lưu trữ ảnh chưa được cấu hình."
         else -> "Lỗi máy chủ (HTTP ${e.code()})."
     }
     is IllegalStateException -> e.message ?: "Không thể xử lý dữ liệu."
@@ -108,8 +123,26 @@ internal class AdminViewModel(
     }
 
     fun saveProduct(product: ProductResponse?, name: String, categoryId: Long, status: Availability,
-                    saved: (Long) -> Unit) = submit {
-        val body = ProductRequest(categoryId, name.trim(), product?.description, product?.imageUrl,
+                    image: SelectedImage? = null, saved: (Long) -> Unit) = submit {
+        val imageUrl = if (image != null) {
+            val contentType = image.contentType.trim().lowercase()
+            if (image.bytes.isEmpty()) {
+                throw IllegalStateException("Không đọc được nội dung ảnh.")
+            }
+            if (image.bytes.size > MAX_PRODUCT_IMAGE_BYTES) {
+                throw IllegalStateException("Ảnh vượt quá dung lượng cho phép (tối đa 5 MB).")
+            }
+            if (contentType !in ALLOWED_PRODUCT_IMAGE_TYPES) {
+                throw IllegalStateException("Chỉ hỗ trợ ảnh JPEG, PNG và WebP.")
+            }
+            val safeName = image.fileName.trim().ifBlank { "product-image.jpg" }
+            val body = image.bytes.toRequestBody(contentType.toMediaType())
+            val part = MultipartBody.Part.createFormData("file", safeName, body)
+            api.uploadImage(part).imageUrl
+        } else {
+            product?.imageUrl
+        }
+        val body = ProductRequest(categoryId, name.trim(), product?.description, imageUrl,
             isAvailable = when (status) {
                 Availability.Hidden -> product?.isAvailable ?: true
                 Availability.Available -> true

@@ -2,6 +2,7 @@ package com.se114.cafe.network.api
 
 import com.se114.cafe.network.dto.ProductVariantResponse
 import java.math.BigDecimal
+import okhttp3.MultipartBody
 import retrofit2.http.*
 
 internal data class StaffAccount(val id: Long, val fullName: String, val role: String)
@@ -11,6 +12,7 @@ internal data class CreateStaff(val fullName: String, val phone: String, val ema
 internal data class VariantRequest(val size: String, val price: BigDecimal, val isActive: Boolean)
 internal data class RevenueResponse(val revenue: BigDecimal)
 internal data class RankedProduct(val productName: String, val quantity: Long, val revenue: BigDecimal)
+internal data class ImageUploadResponse(val imageUrl: String)
 
 internal interface AdminApi {
     @GET("api/users")
@@ -18,6 +20,10 @@ internal interface AdminApi {
 
     @POST("api/users")
     suspend fun createStaff(@Body body: CreateStaff): StaffAccount
+
+    @Multipart
+    @POST("api/uploads/image")
+    suspend fun uploadImage(@Part file: MultipartBody.Part): ImageUploadResponse
 
     @POST("api/products/{id}/variants")
     suspend fun addVariant(@Path("id") id: Long,

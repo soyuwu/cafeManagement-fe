@@ -40,6 +40,7 @@ class AdminViewModelTest {
         requests.add(req)
         val path = req.url.encodedPath
         val body = when {
+            path.endsWith("uploads/image") -> """{"imageUrl":"https://res.cloudinary.com/demo/image/upload/v1/latte.jpg"}"""
             path.endsWith("revenue") -> """{"paidOrderCount":1,"revenue":6123.45}"""
             path.endsWith("top-products") -> """[{"productName":"A","quantity":1,"revenue":500},{"productName":"B","quantity":3,"revenue":400}]"""
             path.endsWith("categories") && req.method == "GET" -> """[{"id":3,"name":"Coffee"}]"""
@@ -107,6 +108,31 @@ class AdminViewModelTest {
         assertFalse(req.json()["isAvailable"].asBoolean)
         assertFalse(req.json()["isActive"].asBoolean)
         assertFalse(req.json().has("sortOrder"))
+    }
+
+    @Test fun products_uploadsSelectedImageBeforeCreatingProduct() = runBlocking {
+        val image = SelectedImage("latte.jpg", "image/jpeg", byteArrayOf(1, 2, 3, 4))
+        var id: Long? = null
+        model.saveProduct(null, "Latte moi", 3, Availability.Available, image) { id = it }
+        assertNull(finished().error)
+        assertEquals(5000000000L, id)
+        assertEquals(listOf("POST /api/uploads/image", "POST /api/products"),
+            requests.map { "${it.method} ${it.url.encodedPath}" })
+        assertTrue(requests.first().body!!.contentType().toString().startsWith("multipart/form-data"))
+        assertEquals("https://res.cloudinary.com/demo/image/upload/v1/latte.jpg",
+            requests.last().json()["imageUrl"].asString)
+    }
+
+    @Test fun products_rejectsInvalidSelectedImageBeforeUpload() = runBlocking {
+        val invalidType = SelectedImage("note.txt", "text/plain", byteArrayOf(1, 2, 3))
+        model.saveProduct(null, "Latte moi", 3, Availability.Available, invalidType) {}
+        assertNotNull(finished().error)
+        assertTrue(requests.isEmpty())
+
+        val oversized = SelectedImage("big.png", "image/png", ByteArray(MAX_PRODUCT_IMAGE_BYTES + 1))
+        model.saveProduct(null, "Latte moi", 3, Availability.Available, oversized) {}
+        assertNotNull(finished().error)
+        assertTrue(requests.isEmpty())
     }
 
     @Test fun newCategory_usesBackendIdInProductRequest() = runBlocking {

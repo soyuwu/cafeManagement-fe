@@ -1,5 +1,11 @@
 package com.se114.cafe.feature.admin
 
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -37,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -50,8 +57,12 @@ import com.se114.cafe.ui.components.CafeDropdown
 import com.se114.cafe.ui.components.CafeSegmentedRow
 import com.se114.cafe.ui.components.CafeStatusTone
 import com.se114.cafe.ui.components.CafeTextField
+import com.se114.cafe.ui.components.ProductImage
 import com.se114.cafe.ui.components.StatusBadge
+import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun ProductsScreen(catalog: Catalog, list: LazyListState, model: AdminViewModel) {
@@ -108,23 +119,74 @@ internal fun ProductsScreen(catalog: Catalog, list: LazyListState, model: AdminV
     editor?.let { id ->
         val product = products.find { it.id == id }
         if (id == 0L || product != null) key(id) {
+            val context = LocalContext.current
+            val scope = rememberCoroutineScope()
             var name by rememberSaveable { mutableStateOf(product?.name.orEmpty()) }
             var categoryId by rememberSaveable { mutableStateOf(product?.categoryId) }
             var status by rememberSaveable { mutableStateOf(product?.status ?: Availability.Available) }
+            var selectedImageUri by rememberSaveable { mutableStateOf<String?>(null) }
+            var imageError by rememberSaveable { mutableStateOf<String?>(null) }
+            var readingImage by remember { mutableStateOf(false) }
             var addingCategory by rememberSaveable { mutableStateOf(false) }
+            val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+                if (uri != null) {
+                    selectedImageUri = uri.toString()
+                    imageError = null
+                }
+            }
             val category = catalog.categories.find { it.id == categoryId }
             Editor(
                 title = if (product == null) "Thêm sản phẩm" else "Chỉnh sửa sản phẩm",
-                valid = name.isNotBlank() && category?.id != null,
+                valid = !readingImage && name.isNotBlank() && category?.id != null,
                 dismiss = { editor = null },
                 save = {
-                    model.saveProduct(product, name, requireNotNull(category?.id), status) { savedId ->
-                        editor = null
-                        if (product == null) sizesFor = savedId
+                    val targetCategoryId = requireNotNull(category?.id)
+                    val uriText = selectedImageUri
+                    if (uriText == null) {
+                        model.saveProduct(product, name, targetCategoryId, status) { savedId ->
+                            editor = null
+                            if (product == null) sizesFor = savedId
+                        }
+                    } else {
+                        readingImage = true
+                        imageError = null
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                runCatching { readSelectedImage(context, Uri.parse(uriText)) }
+                            }
+                            readingImage = false
+                            result.onSuccess { image ->
+                                model.saveProduct(product, name, targetCategoryId, status, image) { savedId ->
+                                    editor = null
+                                    if (product == null) sizesFor = savedId
+                                }
+                            }.onFailure { error ->
+                                imageError = error.message ?: "Không đọc được ảnh đã chọn."
+                            }
+                        }
                     }
                 }
             ) {
                 EditField("Tên sản phẩm", name) { name = it }
+                Text("Ảnh sản phẩm", style = MaterialTheme.typography.labelLarge)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ProductImage(selectedImageUri ?: product?.imageUrl, Modifier.size(64.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TextButton({
+                            pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }) {
+                            Text(if (selectedImageUri == null && product?.imageUrl.isNullOrBlank()) "Chọn ảnh" else "Đổi ảnh")
+                        }
+                        if (selectedImageUri != null) {
+                            TextButton({
+                                selectedImageUri = null
+                                imageError = null
+                            }) { Text("Bỏ ảnh đã chọn") }
+                        }
+                    }
+                }
+                Muted("Hỗ trợ JPEG, PNG, WebP (tối đa 5 MB).")
+                imageError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 CafeDropdown(
                     selectedLabel = category?.name ?: "Chọn danh mục",
                     items = catalog.categories,
@@ -377,3 +439,32 @@ private fun EditField(label: String, value: String, type: KeyboardType = Keyboar
         visualTransformation = if (type == KeyboardType.Password) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(keyboardType = type)
     )
+
+private fun readSelectedImage(context: Context, uri: Uri): SelectedImage {
+    val resolver = context.contentResolver
+    val contentType = resolver.getType(uri)?.trim()?.lowercase()
+        ?: throw IllegalStateException("Không xác định được định dạng ảnh.")
+    if (contentType !in ALLOWED_PRODUCT_IMAGE_TYPES) {
+        throw IllegalStateException("Chỉ hỗ trợ ảnh JPEG, PNG và WebP.")
+    }
+    val fileName = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0) else null
+    }?.takeIf { it.isNotBlank() } ?: "product-image.${contentType.substringAfter('/')}"
+
+    val bytes = resolver.openInputStream(uri)?.use { input ->
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val read = input.read(buffer)
+            if (read == -1) break
+            out.write(buffer, 0, read)
+            if (out.size() > MAX_PRODUCT_IMAGE_BYTES) {
+                throw IllegalStateException("Ảnh vượt quá dung lượng cho phép (tối đa 5 MB).")
+            }
+        }
+        out.toByteArray()
+    } ?: throw IllegalStateException("Không đọc được ảnh đã chọn.")
+
+    if (bytes.isEmpty()) throw IllegalStateException("Ảnh đã chọn bị trống.")
+    return SelectedImage(fileName, contentType, bytes)
+}
